@@ -61,6 +61,12 @@ class NotesViewModel(
                     noteRepository.deleteNote(intent.id)
                 }
             }
+            is NotesIntent.UpdateEditorTitle -> {
+                _state.update { it.copy(editorState = it.editorState.copy(title = intent.title)) }
+            }
+            is NotesIntent.UpdateEditorContent -> {
+                _state.update { it.copy(editorState = it.editorState.withContent(intent.content)) }
+            }
         }
     }
 }
