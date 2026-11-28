@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yaan.app.desktop.dismissOnEscape
 import com.yaan.app.ui.components.YaanMonogram
 
 /**
@@ -86,6 +87,7 @@ fun BrandSplashScreen(
             .background(backgroundColor)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .dismissOnEscape(onDismissRequest = onEnterApp)
     ) {
         // ── Top Bar Controls: Theme Switcher Badge ──────────────────────────
         Row(
