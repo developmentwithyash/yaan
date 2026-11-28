@@ -1,5 +1,6 @@
 package com.yaan.core.data.repository
 
+import com.yaan.core.common.result.YaanError
 import com.yaan.core.common.result.YaanResult
 import com.yaan.core.domain.model.Note
 import com.yaan.core.domain.repository.NoteRepository
@@ -32,15 +33,38 @@ class InMemoryNoteRepository : NoteRepository {
     }
 
     override suspend fun upsertNote(note: Note): YaanResult<Unit> = mutex.withLock {
-        val current = notesFlow.value.toMutableList()
-        val index = current.indexOfFirst { it.id == note.id }
-        if (index >= 0) {
-            current[index] = note
-        } else {
-            current.add(0, note)
+        try {
+            val current = notesFlow.value.toMutableList()
+            applyUpsert(current, note)
+            notesFlow.value = current
+            YaanResult.Success(Unit)
+        } catch (e: Exception) {
+            YaanResult.Failure(YaanError.StorageError("Failed to upsert note ${note.id}: ${e.message}", e))
         }
-        notesFlow.value = current
-        YaanResult.Success(Unit)
+    }
+
+    override suspend fun upsertNotesBatch(notes: List<Note>): YaanResult<Unit> = mutex.withLock {
+        if (notes.isEmpty()) return@withLock YaanResult.Success(Unit)
+        try {
+            val staged = notesFlow.value.toMutableList()
+            for (note in notes) {
+                applyUpsert(staged, note)
+            }
+            notesFlow.value = staged
+            YaanResult.Success(Unit)
+        } catch (e: Exception) {
+            YaanResult.Failure(YaanError.StorageError("Failed to batch upsert ${notes.size} notes: ${e.message}", e))
+        }
+    }
+
+    private fun applyUpsert(target: MutableList<Note>, note: Note) {
+        require(note.id.isNotBlank()) { "Note ID must not be blank" }
+        val index = target.indexOfFirst { it.id == note.id }
+        if (index >= 0) {
+            target[index] = note
+        } else {
+            target.add(0, note)
+        }
     }
 
     override suspend fun deleteNote(id: String): YaanResult<Unit> = mutex.withLock {
