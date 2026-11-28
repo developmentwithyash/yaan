@@ -19,4 +19,18 @@ interface NoteRepository {
     }
     suspend fun deleteNote(id: String): YaanResult<Unit>
     suspend fun searchNotes(query: String): YaanResult<List<Note>>
+    suspend fun togglePinned(id: String): YaanResult<Note> {
+        val note = when (val res = getNoteById(id)) {
+            is YaanResult.Success -> res.data ?: return YaanResult.Failure(com.yaan.core.common.result.YaanError.NotFoundError("Note with id $id not found"))
+            is YaanResult.Failure -> return res
+        }
+        val toggled = note.copy(
+            isPinned = !note.isPinned,
+            updatedAt = com.yaan.core.common.datetime.nowInstant()
+        )
+        return when (val upsertRes = upsertNote(toggled)) {
+            is YaanResult.Success -> YaanResult.Success(toggled)
+            is YaanResult.Failure -> upsertRes
+        }
+    }
 }

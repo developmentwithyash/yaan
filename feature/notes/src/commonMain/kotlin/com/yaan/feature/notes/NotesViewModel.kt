@@ -61,6 +61,11 @@ class NotesViewModel(
                     noteRepository.deleteNote(intent.id)
                 }
             }
+            is NotesIntent.TogglePinNote -> {
+                viewModelScope.launch(dispatchers.main) {
+                    noteRepository.togglePinned(intent.id)
+                }
+            }
             is NotesIntent.UpdateEditorTitle -> {
                 _state.update { it.copy(editorState = it.editorState.copy(title = intent.title)) }
             }

@@ -22,7 +22,7 @@ class InMemoryNoteRepository : NoteRepository {
 
     override suspend fun getNotesPaged(limit: Long, offset: Long): YaanResult<List<Note>> = mutex.withLock {
         val sorted = notesFlow.value.sortedWith(
-            compareByDescending<Note> { it.isPinned }.thenByDescending { it.createdAt.toEpochMilliseconds() }
+            compareByDescending<Note> { it.isPinned }.thenByDescending { it.updatedAt.toEpochMilliseconds() }
         )
         val paged = sorted.drop(offset.toInt()).take(limit.toInt())
         YaanResult.Success(paged)
@@ -63,8 +63,12 @@ class InMemoryNoteRepository : NoteRepository {
         if (index >= 0) {
             target[index] = note
         } else {
-            target.add(0, note)
+            target.add(note)
         }
+        target.sortWith(
+            compareByDescending<Note> { it.isPinned }
+                .thenByDescending { it.updatedAt.toEpochMilliseconds() }
+        )
     }
 
     override suspend fun deleteNote(id: String): YaanResult<Unit> = mutex.withLock {
