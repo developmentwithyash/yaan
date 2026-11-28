@@ -68,6 +68,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.yaan.app.desktop.dismissOnEscape
 import com.yaan.app.ui.components.YaanChip
 import com.yaan.app.ui.components.YaanPrimaryButton
 import com.yaan.app.ui.components.YaanSecondaryButton
@@ -107,7 +108,10 @@ fun UserAccountModal(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 16.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 16.dp)
+                .dismissOnEscape(onDismissRequest = onDismiss)
         ) {
             Column(
                 modifier = Modifier

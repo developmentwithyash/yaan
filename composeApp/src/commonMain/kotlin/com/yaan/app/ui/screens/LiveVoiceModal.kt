@@ -71,6 +71,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yaan.app.ai.YaanAssistantEngine
+import com.yaan.app.desktop.dismissOnEscape
 import com.yaan.app.ui.components.ActionProposalCard
 import com.yaan.app.ui.components.YaanCard
 import com.yaan.app.ui.components.YaanChip
@@ -183,6 +184,7 @@ fun LiveVoiceModal(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
             .statusBarsPadding()
+            .dismissOnEscape(onDismissRequest = onDismiss)
     ) {
         Column(
             modifier = Modifier
