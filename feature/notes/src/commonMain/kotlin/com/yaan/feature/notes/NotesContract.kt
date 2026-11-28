@@ -33,6 +33,7 @@ data class NotesState(
 sealed interface NotesIntent {
     data class Search(val query: String) : NotesIntent
     data class DeleteNote(val id: String) : NotesIntent
+    data class TogglePinNote(val id: String) : NotesIntent
     data class UpdateEditorTitle(val title: String) : NotesIntent
     data class UpdateEditorContent(val content: String) : NotesIntent
 }
