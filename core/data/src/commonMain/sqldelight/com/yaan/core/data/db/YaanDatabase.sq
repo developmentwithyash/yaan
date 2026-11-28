@@ -47,11 +47,11 @@ CREATE TABLE noteEntity (
 );
 
 selectAllNotes:
-SELECT * FROM noteEntity ORDER BY is_pinned DESC, updated_at DESC;
+SELECT * FROM noteEntity ORDER BY is_pinned DESC, updated_at DESC, created_at DESC;
 
 selectNotesPaged:
 SELECT * FROM noteEntity
-ORDER BY is_pinned DESC, updated_at DESC
+ORDER BY is_pinned DESC, updated_at DESC, created_at DESC
 LIMIT :limit OFFSET :offset;
 
 selectNoteById:
@@ -60,7 +60,7 @@ SELECT * FROM noteEntity WHERE id = ?;
 searchNotes:
 SELECT * FROM noteEntity
 WHERE title LIKE '%' || :query || '%' OR content LIKE '%' || :query || '%' OR tag LIKE '%' || :query || '%'
-ORDER BY is_pinned DESC, updated_at DESC;
+ORDER BY is_pinned DESC, updated_at DESC, created_at DESC;
 
 insertNote:
 INSERT OR REPLACE INTO noteEntity(id, title, content, tag, is_pinned, is_encrypted, audio_duration, created_at, updated_at)

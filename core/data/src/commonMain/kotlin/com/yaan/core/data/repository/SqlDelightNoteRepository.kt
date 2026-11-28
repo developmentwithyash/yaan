@@ -129,6 +129,12 @@ class SqlDelightNoteRepository(
             rawContent
         }
 
+        val updatedEpochMs = if (note.updatedAt.toEpochMilliseconds() > 0L) {
+            note.updatedAt.toEpochMilliseconds()
+        } else {
+            now
+        }
+
         queries.insertNote(
             id = note.id,
             title = note.title,
@@ -138,7 +144,7 @@ class SqlDelightNoteRepository(
             is_encrypted = true,
             audio_duration = note.audioMemo?.durationMs?.let { "${it / 1000}s" },
             created_at = note.createdAt.toEpochMilliseconds(),
-            updated_at = now
+            updated_at = updatedEpochMs
         )
     }
 
