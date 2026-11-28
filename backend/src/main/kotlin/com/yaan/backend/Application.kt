@@ -29,6 +29,8 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import kotlinx.serialization.json.Json
 
+const val CORS_PREFLIGHT_MAX_AGE_SECONDS: Long = 86_400L
+
 fun main(args: Array<String>) {
     val config = AppConfig()
     embeddedServer(Netty, port = config.port, host = config.host) {
@@ -67,6 +69,7 @@ fun Application.module(
         allowMethod(HttpMethod.Delete)
         allowHeader(HttpHeaders.Authorization)
         allowHeader(HttpHeaders.ContentType)
+        maxAgeInSeconds = CORS_PREFLIGHT_MAX_AGE_SECONDS
         anyHost()
     }
 

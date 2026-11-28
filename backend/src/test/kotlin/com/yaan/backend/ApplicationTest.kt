@@ -46,6 +46,14 @@ class ApplicationTest {
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertNotNull(response.headers[HttpHeaders.AccessControlAllowOrigin])
+        assertEquals(CORS_PREFLIGHT_MAX_AGE_SECONDS.toString(), response.headers[HttpHeaders.AccessControlMaxAge])
         assertEquals("86400", response.headers[HttpHeaders.AccessControlMaxAge])
+
+        val syncPreflight = client.options("/api/v1/sync/pull") {
+            header(HttpHeaders.Origin, "https://app.yaan.ai")
+            header(HttpHeaders.AccessControlRequestMethod, HttpMethod.Get.value)
+        }
+        assertEquals(HttpStatusCode.OK, syncPreflight.status)
+        assertEquals("86400", syncPreflight.headers[HttpHeaders.AccessControlMaxAge])
     }
 }
