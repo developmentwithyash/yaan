@@ -5,6 +5,8 @@ import app.cash.sqldelight.coroutines.mapToList
 import com.yaan.core.common.dispatcher.CoroutineDispatchers
 import com.yaan.core.common.result.YaanError
 import com.yaan.core.common.result.YaanResult
+import com.yaan.core.data.cache.CacheMetrics
+import com.yaan.core.data.cache.LruNoteCache
 import com.yaan.core.data.crypto.VaultKeyManager
 import com.yaan.core.data.crypto.YaanCipher
 import com.yaan.core.data.db.NoteEntity
@@ -30,6 +32,7 @@ class SqlDelightNoteRepository(
     private val dispatchers: CoroutineDispatchers,
     private val cipher: YaanCipher? = null,
     private val keyManager: VaultKeyManager? = null,
+    private val cache: LruNoteCache = LruNoteCache(),
 ) : NoteRepository {
     private val queries = database.yaanDatabaseQueries
 
@@ -58,12 +61,22 @@ class SqlDelightNoteRepository(
         }
     }
 
-    override suspend fun getNoteById(id: String): YaanResult<Note?> = withContext(dispatchers.io) {
-        try {
-            val entity = queries.selectNoteById(id).executeAsOneOrNull()
-            YaanResult.Success(entity?.toDomain())
-        } catch (e: Exception) {
-            YaanResult.Failure(YaanError.StorageError("Failed to fetch note $id: ${e.message}", e))
+    suspend fun cacheMetrics(): CacheMetrics = cache.metrics()
+
+    override suspend fun getNoteById(id: String): YaanResult<Note?> {
+        cache.get(id)?.let { cached ->
+            return YaanResult.Success(cached)
+        }
+        return withContext(dispatchers.io) {
+            try {
+                val domain = queries.selectNoteById(id).executeAsOneOrNull()?.toDomain()
+                if (domain != null) {
+                    cache.put(domain)
+                }
+                YaanResult.Success(domain)
+            } catch (e: Exception) {
+                YaanResult.Failure(YaanError.StorageError("Failed to fetch note $id: ${e.message}", e))
+            }
         }
     }
 
@@ -71,6 +84,7 @@ class SqlDelightNoteRepository(
         try {
             val now = com.yaan.core.common.datetime.nowInstant().toEpochMilliseconds()
             persistNoteRecord(note, now)
+            cache.invalidate(note.id)
             YaanResult.Success(Unit)
         } catch (e: Exception) {
             YaanResult.Failure(YaanError.StorageError("Failed to upsert note ${note.id}: ${e.message}", e))
@@ -86,6 +100,7 @@ class SqlDelightNoteRepository(
                     persistNoteRecord(note, now)
                 }
             }
+            cache.invalidateAll(notes.map { it.id })
             YaanResult.Success(Unit)
         } catch (e: Exception) {
             YaanResult.Failure(
@@ -130,6 +145,7 @@ class SqlDelightNoteRepository(
     override suspend fun deleteNote(id: String): YaanResult<Unit> = withContext(dispatchers.io) {
         try {
             queries.deleteNote(id)
+            cache.invalidate(id)
             YaanResult.Success(Unit)
         } catch (e: Exception) {
             YaanResult.Failure(YaanError.StorageError("Failed to delete note $id: ${e.message}", e))
