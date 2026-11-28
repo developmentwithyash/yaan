@@ -9,11 +9,13 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +46,8 @@ import com.yaan.core.domain.repository.ReminderRepository
 import com.yaan.core.domain.repository.TaskRepository
 import com.yaan.app.desktop.DesktopKeyboardShortcutHandler
 import com.yaan.app.desktop.KeyboardShortcutAction
+import com.yaan.app.ui.layout.LocalWindowWidthSizeClass
+import com.yaan.app.ui.layout.calculateWindowWidthSizeClass
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import com.yaan.core.domain.repository.UserSessionRepository
 import com.yaan.core.domain.usecase.CaptureIntentUseCase
@@ -106,7 +110,7 @@ fun YaanApp(
     }
 
     YaanTheme(darkTheme = isDarkTheme) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.surface)
@@ -114,6 +118,8 @@ fun YaanApp(
                     DesktopKeyboardShortcutHandler.handleKeyEvent(event, handleShortcutAction)
                 }
         ) {
+            val windowWidthSizeClass = calculateWindowWidthSizeClass(maxWidth)
+            CompositionLocalProvider(LocalWindowWidthSizeClass provides windowWidthSizeClass) {
             Scaffold(
                 topBar = {
                     YaanTopBar(
@@ -262,6 +268,7 @@ fun YaanApp(
                         }
                     }
                 )
+            }
             }
         }
     }

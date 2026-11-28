@@ -1,10 +1,9 @@
 package com.yaan.app.desktop
 
 import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.toComposeEvent
-import java.awt.Canvas
-import java.awt.event.KeyEvent as AwtKeyEvent
+import androidx.compose.ui.input.key.KeyEventType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -13,23 +12,10 @@ import kotlin.test.assertTrue
 @OptIn(InternalComposeUiApi::class)
 class ModalEscapeKeyEventJvmTest {
 
-    private val dummyComponent = Canvas()
-
-    private fun awtKeyEvent(id: Int, keyCode: Int, keyChar: Char): KeyEvent {
-        return AwtKeyEvent(
-            dummyComponent,
-            id,
-            System.currentTimeMillis(),
-            0,
-            keyCode,
-            keyChar
-        ).toComposeEvent()
-    }
-
     @Test
     fun jvmEscapeKeyPressedInvokesOnDismissRequest() {
         var dismissed = false
-        val event = awtKeyEvent(AwtKeyEvent.KEY_PRESSED, AwtKeyEvent.VK_ESCAPE, '\u001B')
+        val event = KeyEvent(key = Key.Escape, type = KeyEventType.KeyDown)
 
         val handled = ModalEscapeHandler.handleKeyEvent(
             event = event,
@@ -44,7 +30,7 @@ class ModalEscapeKeyEventJvmTest {
     @Test
     fun jvmEscapeKeyReleasedIsIgnored() {
         var dismissed = false
-        val event = awtKeyEvent(AwtKeyEvent.KEY_RELEASED, AwtKeyEvent.VK_ESCAPE, '\u001B')
+        val event = KeyEvent(key = Key.Escape, type = KeyEventType.KeyUp)
 
         val handled = ModalEscapeHandler.handleKeyEvent(
             event = event,
@@ -59,7 +45,7 @@ class ModalEscapeKeyEventJvmTest {
     @Test
     fun jvmEnterKeyDoesNotTriggerModalDismissal() {
         var dismissed = false
-        val event = awtKeyEvent(AwtKeyEvent.KEY_PRESSED, AwtKeyEvent.VK_ENTER, '\n')
+        val event = KeyEvent(key = Key.Enter, type = KeyEventType.KeyDown)
 
         val handled = ModalEscapeHandler.handleKeyEvent(
             event = event,
@@ -74,7 +60,7 @@ class ModalEscapeKeyEventJvmTest {
     @Test
     fun desktopShortcutHandlerRoutesJvmEscapeKeyEventToDismissModal() {
         var capturedAction: KeyboardShortcutAction? = null
-        val event = awtKeyEvent(AwtKeyEvent.KEY_PRESSED, AwtKeyEvent.VK_ESCAPE, '\u001B')
+        val event = KeyEvent(key = Key.Escape, type = KeyEventType.KeyDown)
 
         val handled = DesktopKeyboardShortcutHandler.handleKeyEvent(event) { action ->
             capturedAction = action
