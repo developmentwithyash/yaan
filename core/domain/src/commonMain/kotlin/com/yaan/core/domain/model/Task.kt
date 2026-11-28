@@ -40,4 +40,14 @@ data class Task(
     val autoReschedulePolicy: AutoReschedulePolicy = AutoReschedulePolicy.NEXT_MORNING,
     val parentTaskId: String? = null,
     val createdAt: Instant = nowInstant(),
-)
+) {
+    /**
+     * Returns true when this task has a due timestamp strictly in the past relative to [currentEpochMs]
+     * and has not yet reached a terminal state ([TaskStatus.COMPLETED] or [TaskStatus.ARCHIVED]).
+     */
+    fun isOverdue(currentEpochMs: Long = nowInstant().toEpochMilliseconds()): Boolean {
+        val scheduledDue = dueAt ?: return false
+        if (status == TaskStatus.COMPLETED || status == TaskStatus.ARCHIVED) return false
+        return currentEpochMs > scheduledDue.toEpochMilliseconds()
+    }
+}
