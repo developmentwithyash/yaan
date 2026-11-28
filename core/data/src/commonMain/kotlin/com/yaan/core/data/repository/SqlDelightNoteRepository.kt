@@ -70,39 +70,61 @@ class SqlDelightNoteRepository(
     override suspend fun upsertNote(note: Note): YaanResult<Unit> = withContext(dispatchers.io) {
         try {
             val now = com.yaan.core.common.datetime.nowInstant().toEpochMilliseconds()
-            val primaryTag = note.tags.firstOrNull()?.name ?: "Personal"
-
-            // Encrypt content at rest using AES-GCM-256
-            val rawContent = note.contentCiphertext
-            val storedContent = if (cipher != null && keyManager != null) {
-                if (rawContent.startsWith(VAULT_CIPHER_PREFIX)) {
-                    rawContent
-                } else {
-                    val key = keyManager.getOrCreateMasterKey()
-                    when (val res = cipher.encryptSync(rawContent, key)) {
-                        is YaanResult.Success -> VAULT_CIPHER_PREFIX + Base64.encode(res.data)
-                        is YaanResult.Failure -> rawContent
-                    }
-                }
-            } else {
-                rawContent
-            }
-
-            queries.insertNote(
-                id = note.id,
-                title = note.title,
-                content = storedContent,
-                tag = primaryTag,
-                is_pinned = note.isPinned,
-                is_encrypted = true,
-                audio_duration = note.audioMemo?.durationMs?.let { "${it / 1000}s" },
-                created_at = note.createdAt.toEpochMilliseconds(),
-                updated_at = now
-            )
+            persistNoteRecord(note, now)
             YaanResult.Success(Unit)
         } catch (e: Exception) {
             YaanResult.Failure(YaanError.StorageError("Failed to upsert note ${note.id}: ${e.message}", e))
         }
+    }
+
+    override suspend fun upsertNotesBatch(notes: List<Note>): YaanResult<Unit> = withContext(dispatchers.io) {
+        if (notes.isEmpty()) return@withContext YaanResult.Success(Unit)
+        try {
+            val now = com.yaan.core.common.datetime.nowInstant().toEpochMilliseconds()
+            database.transaction {
+                for (note in notes) {
+                    persistNoteRecord(note, now)
+                }
+            }
+            YaanResult.Success(Unit)
+        } catch (e: Exception) {
+            YaanResult.Failure(
+                YaanError.StorageError("Failed to batch upsert ${notes.size} notes: ${e.message}", e)
+            )
+        }
+    }
+
+    private fun persistNoteRecord(note: Note, now: Long) {
+        require(note.id.isNotBlank()) { "Note ID must not be blank" }
+        val primaryTag = note.tags.firstOrNull()?.name ?: "Personal"
+
+        // Encrypt content at rest using AES-GCM-256
+        val rawContent = note.contentCiphertext
+        val storedContent = if (cipher != null && keyManager != null) {
+            if (rawContent.startsWith(VAULT_CIPHER_PREFIX)) {
+                rawContent
+            } else {
+                val key = keyManager.getOrCreateMasterKey()
+                when (val res = cipher.encryptSync(rawContent, key)) {
+                    is YaanResult.Success -> VAULT_CIPHER_PREFIX + Base64.encode(res.data)
+                    is YaanResult.Failure -> rawContent
+                }
+            }
+        } else {
+            rawContent
+        }
+
+        queries.insertNote(
+            id = note.id,
+            title = note.title,
+            content = storedContent,
+            tag = primaryTag,
+            is_pinned = note.isPinned,
+            is_encrypted = true,
+            audio_duration = note.audioMemo?.durationMs?.let { "${it / 1000}s" },
+            created_at = note.createdAt.toEpochMilliseconds(),
+            updated_at = now
+        )
     }
 
     override suspend fun deleteNote(id: String): YaanResult<Unit> = withContext(dispatchers.io) {
