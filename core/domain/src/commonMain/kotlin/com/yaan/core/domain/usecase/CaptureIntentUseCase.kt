@@ -7,6 +7,7 @@ import com.yaan.core.domain.ai.AiIntentType
 import com.yaan.core.domain.ai.HybridEdgeIntentClassifier
 import com.yaan.core.domain.model.Note
 import com.yaan.core.domain.model.Task
+import com.yaan.core.domain.model.VaultTag
 import com.yaan.core.domain.repository.NoteRepository
 import com.yaan.core.domain.repository.TaskRepository
 
@@ -19,7 +20,10 @@ class CaptureIntentUseCase(
     private val noteRepository: NoteRepository,
     private val classifier: AiIntentClassifier = HybridEdgeIntentClassifier()
 ) {
-    suspend operator fun invoke(rawInput: String): YaanResult<String> {
+    suspend operator fun invoke(
+        rawInput: String,
+        explicitTags: List<String> = emptyList(),
+    ): YaanResult<String> {
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty()) {
             return YaanResult.Failure(
@@ -77,10 +81,16 @@ class CaptureIntentUseCase(
             }
 
             AiIntentType.NOTE -> {
+                val noteTags = explicitTags
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() }
+                    .distinct()
+                    .map { VaultTag(name = it, isEncrypted = true) }
                 val note = Note(
                     id = "note_${com.yaan.core.common.datetime.nowInstant().toEpochMilliseconds()}",
                     title = sanitized.take(40),
-                    contentCiphertext = sanitized
+                    contentCiphertext = sanitized,
+                    tags = noteTags,
                 )
                 val suffix = if (parsed.requiresCloudCascade) " [Cloud cascade scheduled]" else ""
                 noteRepository.upsertNote(note).map { "Note captured in vault: ${note.title}$suffix" }

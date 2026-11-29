@@ -72,4 +72,20 @@ class CaptureViewModelTest {
         viewModel.onIntent(CaptureIntent.Submit)
         assertEquals(0, viewModel.state.value.detectedUrls.size)
     }
+
+    @Test
+    fun testUpdateInputDetectsHashtagsAndAttachesTagsToCreatedNote() = runTest {
+        val taskRepo = TestTaskRepo()
+        val noteRepo = TestNoteRepo()
+        val useCase = CaptureIntentUseCase(taskRepo, noteRepo)
+        val viewModel = CaptureViewModel(useCase, com.yaan.core.common.dispatcher.TestCoroutineDispatchers())
+
+        viewModel.onIntent(CaptureIntent.UpdateInput("Note: Review auth flow #security #release"))
+        assertEquals(listOf("security", "release"), viewModel.state.value.detectedTags)
+
+        viewModel.onIntent(CaptureIntent.Submit)
+        assertEquals(emptyList(), viewModel.state.value.detectedTags)
+        assertEquals(1, noteRepo.notes.size)
+        assertEquals(listOf("security", "release"), noteRepo.notes.first().tags.map { it.name })
+    }
 }
