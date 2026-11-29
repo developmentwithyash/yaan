@@ -39,4 +39,35 @@ data class MvrRegister<T>(
 
     val isConflict: Boolean get() = versions.size > 1
     val values: List<T> get() = versions.map { it.value }
+
+    fun resolve(tieBreaker: (List<MvrVersion<T>>) -> MvrVersion<T>): MvrVersion<T>? {
+        if (versions.isEmpty()) return null
+        if (versions.size == 1) return versions.first()
+        return tieBreaker(versions)
+    }
+
+    fun resolveDeterministic(): MvrVersion<T>? = resolve { candidates ->
+        candidates.maxWith(deterministicComparator())
+    }
+
+    fun pruneIfExceeds(maxVersions: Int): MvrRegister<T> {
+        require(maxVersions >= 1) { "maxVersions must be >= 1, was $maxVersions" }
+        if (versions.size <= maxVersions) return this
+        val retained = versions
+            .sortedWith(deterministicComparator().reversed())
+            .take(maxVersions)
+        return MvrRegister(retained)
+    }
+
+    private fun deterministicComparator(): Comparator<MvrVersion<T>> = Comparator { a, b ->
+        val sumA = a.clock.clocks.values.sum()
+        val sumB = b.clock.clocks.values.sum()
+        val sumCmp = sumA.compareTo(sumB)
+        if (sumCmp != 0) return@Comparator sumCmp
+        val keySigA = a.clock.clocks.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
+        val keySigB = b.clock.clocks.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value}" }
+        val sigCmp = keySigA.compareTo(keySigB)
+        if (sigCmp != 0) return@Comparator sigCmp
+        a.value.toString().compareTo(b.value.toString())
+    }
 }
