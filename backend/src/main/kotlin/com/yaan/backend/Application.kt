@@ -1,5 +1,6 @@
 package com.yaan.backend
 
+import com.yaan.backend.auth.JwtBearerAuthenticator
 import com.yaan.backend.briefing.BriefingWorkerService
 import com.yaan.backend.briefing.briefingRoutes
 import com.yaan.backend.config.AppConfig
@@ -11,6 +12,9 @@ import com.yaan.backend.planner.plannerRoutes
 import com.yaan.backend.ratelimit.TokenBucketRateLimiter
 import com.yaan.backend.server.healthRoutes
 import com.yaan.backend.sync.CrdtRelayService
+import com.yaan.backend.sync.IdempotencyKeyStore
+import com.yaan.backend.sync.WebSocketRateLimiter
+import com.yaan.backend.sync.WebSocketSessionRegistry
 import com.yaan.backend.sync.syncRoutes
 import com.yaan.backend.vault.VaultBackupService
 import com.yaan.backend.vault.vaultRoutes
@@ -28,7 +32,11 @@ import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.response.respond
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.pingPeriod
+import io.ktor.server.websocket.timeout
 import kotlinx.serialization.json.Json
+import kotlin.time.Duration.Companion.seconds
 
 fun main(args: Array<String>) {
     val config = AppConfig()
@@ -46,7 +54,11 @@ fun Application.module(
     plannerService: PlannerService = PlannerService(config),
     syncRateLimiter: TokenBucketRateLimiter = TokenBucketRateLimiter(),
     inferenceRateLimiter: TokenBucketRateLimiter = TokenBucketRateLimiter(),
-    serverStartedAtMs: Long = System.currentTimeMillis()
+    serverStartedAtMs: Long = System.currentTimeMillis(),
+    idempotencyKeyStore: IdempotencyKeyStore = IdempotencyKeyStore(),
+    jwtAuthenticator: JwtBearerAuthenticator = JwtBearerAuthenticator(),
+    wsRateLimiter: WebSocketRateLimiter = WebSocketRateLimiter(),
+    wsSessionRegistry: WebSocketSessionRegistry = WebSocketSessionRegistry()
 ) {
     // 1. Serialization
     install(ContentNegotiation) {
@@ -58,6 +70,13 @@ fun Application.module(
                 encodeDefaults = true
             }
         )
+    }
+
+    // 1b. WebSockets Heartbeat Keep-Alive (30s ping/timeout)
+    install(WebSockets) {
+        pingPeriod = 30.seconds
+        timeout = 30.seconds
+        maxFrameSize = 1_048_576L
     }
 
     // 2. CORS
@@ -129,7 +148,14 @@ data class ErrorResponse(
         // Domain Routes
         healthRoutes(relayService, vaultService, serverStartedAtMs)
         metricsRoutes(relayService)
-        syncRoutes(relayService, syncRateLimiter)
+        syncRoutes(
+            relayService = relayService,
+            rateLimiter = syncRateLimiter,
+            idempotencyKeyStore = idempotencyKeyStore,
+            jwtAuthenticator = jwtAuthenticator,
+            wsRateLimiter = wsRateLimiter,
+            wsSessionRegistry = wsSessionRegistry
+        )
         inferenceRoutes(inferenceService, inferenceRateLimiter)
         vaultRoutes(vaultService)
         briefingRoutes(briefingService)
