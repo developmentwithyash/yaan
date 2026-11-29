@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.filter
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -18,6 +19,7 @@ class CrdtRelayService {
     // In-memory multi-tenant envelope repository: userId -> list of envelopes
     private val store = ConcurrentHashMap<String, MutableList<EncryptedSyncEnvelope>>()
     private val highestLamportPerUser = ConcurrentHashMap<String, AtomicLong>()
+    private val activeWebsocketConnections = AtomicInteger(0)
 
     // Global bus for real-time delta fanout (SSE / WebSockets)
     private val deltaFlow = MutableSharedFlow<EncryptedSyncEnvelope>(extraBufferCapacity = 512)
@@ -87,4 +89,10 @@ class CrdtRelayService {
     fun getTotalEnvelopeCount(): Long = store.values.sumOf { synchronized(it) { it.size.toLong() } }
 
     fun getHighestLamport(): Long = highestLamportPerUser.values.maxOfOrNull { it.get() } ?: 0L
+
+    fun onWebsocketConnected(): Int = activeWebsocketConnections.incrementAndGet()
+
+    fun onWebsocketDisconnected(): Int = activeWebsocketConnections.updateAndGet { current -> maxOf(0, current - 1) }
+
+    fun getActiveWebsocketConnections(): Int = activeWebsocketConnections.get()
 }

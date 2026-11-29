@@ -36,6 +36,8 @@ class VaultBackupService {
         }
     }
 
+    fun getTotalBackupCount(): Int = backups.values.sumOf { synchronized(it) { it.size } }
+
     fun purgeAndShred(userId: String): ShreddingCertificate {
         val userBackups = backups.remove(userId) ?: mutableListOf()
         val count = userBackups.size
