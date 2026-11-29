@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yaan.core.common.dispatcher.CoroutineDispatchers
 import com.yaan.core.common.logging.YaanLogger
+import com.yaan.feature.voice.audio.RmsSilenceAnalyzer
+import com.yaan.feature.voice.audio.SilenceDetectorState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +16,7 @@ class VoiceViewModel(
     private val dispatchers: CoroutineDispatchers,
     private val captureDriver: AudioCaptureDriver = NoOpAudioCaptureDriver(),
     private val maxRecordingDurationMs: Long = MAX_RECORDING_DURATION_MS,
+    private val rmsSilenceAnalyzer: RmsSilenceAnalyzer = RmsSilenceAnalyzer(),
     private val onAutoStopTranscription: () -> Unit = {},
 ) : ViewModel() {
 
@@ -71,12 +74,29 @@ class VoiceViewModel(
             is VoiceIntent.ToggleMute -> {
                 _state.update { it.copy(isMuted = !it.isMuted) }
             }
+            is VoiceIntent.AudioFrameSampled -> handleAudioFrameSampled(intent.samples, intent.timestampMs)
+        }
+    }
+
+    private fun handleAudioFrameSampled(samples: FloatArray, timestampMs: Long) {
+        if (_state.value.sessionState != VoiceSessionState.LISTENING) return
+        val nextRecordingState = when (rmsSilenceAnalyzer.evaluateFrame(samples, timestampMs)) {
+            SilenceDetectorState.RECORDING -> VoiceRecordingState.Recording
+            SilenceDetectorState.PAUSED -> VoiceRecordingState.Paused
+        }
+        _state.update { current ->
+            if (current.recordingState == VoiceRecordingState.Recording || current.recordingState == VoiceRecordingState.Paused) {
+                current.copy(recordingState = nextRecordingState)
+            } else {
+                current
+            }
         }
     }
 
     private fun toggleListening() {
         if (_state.value.sessionState != VoiceSessionState.LISTENING) {
             try {
+                rmsSilenceAnalyzer.reset()
                 captureDriver.startCapture()
                 _state.update {
                     it.copy(
