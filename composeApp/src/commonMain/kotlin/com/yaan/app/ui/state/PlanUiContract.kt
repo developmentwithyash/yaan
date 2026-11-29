@@ -16,7 +16,8 @@ data class PlanUiState(
     val stream2Done: Boolean = false,
     val stream3Done: Boolean = false,
     val isRoutineRunning: Boolean = false,
-    val isPermissionWarningDismissed: Boolean = false
+    val isPermissionWarningDismissed: Boolean = false,
+    val focusedTaskKey: String? = null
 )
 
 /**
@@ -27,6 +28,7 @@ sealed interface PlanUiAction {
     data class SelectDay(val day: Int) : PlanUiAction
     data class UpdateFastAction(val text: String) : PlanUiAction
     data class ToggleTask(val taskKey: String) : PlanUiAction
+    data class FocusTask(val taskKey: String?) : PlanUiAction
     data object StartRoutine : PlanUiAction
     data object DismissPermissionWarning : PlanUiAction
 }

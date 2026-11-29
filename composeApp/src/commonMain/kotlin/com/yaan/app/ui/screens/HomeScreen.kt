@@ -3,6 +3,8 @@ package com.yaan.app.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
+import com.yaan.app.desktop.taskListKeyboardNavigation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -208,6 +210,10 @@ fun HomeScreen(
                 HomeUiAction.LaunchVoice -> {
                     onLaunchVoice()
                 }
+
+                is HomeUiAction.FocusTask -> {
+                    uiState = uiState.copy(focusedTaskId = action.id)
+                }
             }
         },
         modifier = modifier
@@ -226,10 +232,20 @@ fun HomeScreenContent(
     onAction: (HomeUiAction) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var isQuickCaptureFocused by remember { mutableStateOf(false) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
+            .focusable()
+            .taskListKeyboardNavigation(
+                taskKeys = state.tasks.map { it.id },
+                currentSelectedKey = state.focusedTaskId,
+                isTextInputFocused = isQuickCaptureFocused,
+                onSelectionChanged = { onAction(HomeUiAction.FocusTask(it)) },
+                onToggleTask = { onAction(HomeUiAction.ToggleTask(it)) }
+            )
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -568,20 +584,25 @@ fun HomeScreenContent(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.tasks.forEach { task ->
+                    val isKeyboardFocused = state.focusedTaskId == task.id
                     YaanCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onAction(HomeUiAction.ToggleTask(task.id)) },
-                        backgroundColor = if (task.completed) {
-                            YaanTheme.extendedColors.surfaceContainerLowest.copy(alpha = 0.6f)
-                        } else {
-                            YaanTheme.extendedColors.surfaceContainerLowest
+                            .clickable {
+                                onAction(HomeUiAction.FocusTask(task.id))
+                                onAction(HomeUiAction.ToggleTask(task.id))
+                            },
+                        backgroundColor = when {
+                            isKeyboardFocused -> YaanTheme.extendedColors.champagneTint.copy(alpha = 0.45f)
+                            task.completed -> YaanTheme.extendedColors.surfaceContainerLowest.copy(alpha = 0.6f)
+                            else -> YaanTheme.extendedColors.surfaceContainerLowest
                         },
-                        borderColor = if (task.completed) {
-                            YaanTheme.extendedColors.delicateBorder.copy(alpha = 0.5f)
-                        } else {
-                            YaanTheme.extendedColors.delicateBorder
+                        borderColor = when {
+                            isKeyboardFocused -> MaterialTheme.colorScheme.primary
+                            task.completed -> YaanTheme.extendedColors.delicateBorder.copy(alpha = 0.5f)
+                            else -> YaanTheme.extendedColors.delicateBorder
                         },
+                        borderWidth = if (isKeyboardFocused) 2.dp else 1.dp,
                         elevation = if (task.completed) 0.dp else 1.dp
                     ) {
                         Row(
@@ -687,6 +708,9 @@ fun HomeScreenContent(
             },
             onVoiceToggle = {
                 onAction(HomeUiAction.LaunchVoice)
+            },
+            onInputFocusChanged = { focused ->
+                isQuickCaptureFocused = focused
             }
         )
 

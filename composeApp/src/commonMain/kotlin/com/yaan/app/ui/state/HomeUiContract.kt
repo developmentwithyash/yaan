@@ -30,7 +30,8 @@ data class HomeUiState(
     val nextCommitmentTime: String = "10:30 AM – 11:15 AM (Starts in 42m)",
     val nextCommitmentLocation: String = "Google Meet · 4 Attendees",
     val feedbackMessage: String? = null,
-    val isCapturing: Boolean = false
+    val isCapturing: Boolean = false,
+    val focusedTaskId: String? = null
 )
 
 val defaultHomeTasks = listOf(
@@ -65,6 +66,7 @@ val defaultHomeTasks = listOf(
  */
 sealed interface HomeUiAction {
     data class ToggleTask(val id: String) : HomeUiAction
+    data class FocusTask(val id: String?) : HomeUiAction
     data object DismissBriefing : HomeUiAction
     data object DismissConflict : HomeUiAction
     data object AdjustConflict : HomeUiAction
