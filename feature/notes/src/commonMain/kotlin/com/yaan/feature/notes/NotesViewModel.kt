@@ -67,10 +67,25 @@ class NotesViewModel(
                 }
             }
             is NotesIntent.UpdateEditorTitle -> {
-                _state.update { it.copy(editorState = it.editorState.copy(title = intent.title)) }
+                _state.update {
+                    it.copy(
+                        editorState = it.editorState.copy(
+                            title = intent.title,
+                            isDirty = true,
+                            saveState = NoteSaveState.Dirty,
+                        )
+                    )
+                }
             }
             is NotesIntent.UpdateEditorContent -> {
-                _state.update { it.copy(editorState = it.editorState.withContent(intent.content)) }
+                _state.update {
+                    it.copy(
+                        editorState = it.editorState.withContent(intent.content).copy(
+                            isDirty = true,
+                            saveState = NoteSaveState.Dirty,
+                        )
+                    )
+                }
             }
         }
     }
