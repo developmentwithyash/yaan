@@ -9,6 +9,7 @@ import com.yaan.backend.metrics.metricsRoutes
 import com.yaan.backend.planner.PlannerService
 import com.yaan.backend.planner.plannerRoutes
 import com.yaan.backend.ratelimit.TokenBucketRateLimiter
+import com.yaan.backend.server.healthRoutes
 import com.yaan.backend.sync.CrdtRelayService
 import com.yaan.backend.sync.syncRoutes
 import com.yaan.backend.vault.VaultBackupService
@@ -44,7 +45,8 @@ fun Application.module(
     briefingService: BriefingWorkerService = BriefingWorkerService(),
     plannerService: PlannerService = PlannerService(config),
     syncRateLimiter: TokenBucketRateLimiter = TokenBucketRateLimiter(),
-    inferenceRateLimiter: TokenBucketRateLimiter = TokenBucketRateLimiter()
+    inferenceRateLimiter: TokenBucketRateLimiter = TokenBucketRateLimiter(),
+    serverStartedAtMs: Long = System.currentTimeMillis()
 ) {
     // 1. Serialization
     install(ContentNegotiation) {
@@ -125,6 +127,7 @@ data class ErrorResponse(
         }
 
         // Domain Routes
+        healthRoutes(relayService, vaultService, serverStartedAtMs)
         metricsRoutes(relayService)
         syncRoutes(relayService, syncRateLimiter)
         inferenceRoutes(inferenceService, inferenceRateLimiter)
