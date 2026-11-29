@@ -5,9 +5,11 @@ import app.cash.sqldelight.driver.native.NativeSqliteDriver
 
 actual class DatabaseDriverFactory {
     actual fun createDriver(): SqlDriver {
-        return NativeSqliteDriver(
+        val driver = NativeSqliteDriver(
             schema = YaanDatabase.Schema,
             name = "yaan_vault.db"
         )
+        DatabaseDriverFactoryHelper.enableForeignKeys(driver)
+        return driver
     }
 }

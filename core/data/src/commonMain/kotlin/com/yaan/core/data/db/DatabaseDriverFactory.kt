@@ -8,3 +8,9 @@ import app.cash.sqldelight.db.SqlDriver
 expect class DatabaseDriverFactory {
     fun createDriver(): SqlDriver
 }
+
+object DatabaseDriverFactoryHelper {
+    fun enableForeignKeys(driver: SqlDriver) {
+        driver.execute(null, "PRAGMA foreign_keys = ON;", 0)
+    }
+}

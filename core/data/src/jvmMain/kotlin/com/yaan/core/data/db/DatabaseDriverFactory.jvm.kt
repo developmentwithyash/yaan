@@ -15,6 +15,7 @@ actual class DatabaseDriverFactory {
         if (isNew) {
             YaanDatabase.Schema.create(driver)
         }
+        DatabaseDriverFactoryHelper.enableForeignKeys(driver)
         return driver
     }
 }
