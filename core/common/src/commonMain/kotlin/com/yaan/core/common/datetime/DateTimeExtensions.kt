@@ -10,13 +10,30 @@ import kotlinx.datetime.toLocalDateTime
 /**
  * Editorial and system DateTime utility extensions.
  */
-fun nowInstant(): Instant = Clock.System.now()
+fun nowInstant(): Instant = SystemYaanClock.now()
+
+fun nowInstant(clock: YaanClock): Instant = clock.now()
+
+fun nowEpochMs(clock: YaanClock = SystemYaanClock): Long = clock.nowEpochMs()
+
+fun currentLocalDateTime(
+    clock: YaanClock = SystemYaanClock,
+    timeZone: TimeZone = TimeZone.currentSystemDefault()
+): LocalDateTime = clock.now().toLocalDateTime(timeZone)
+
+fun formatCurrentTime(
+    clock: YaanClock = SystemYaanClock,
+    timeZone: TimeZone = TimeZone.currentSystemDefault()
+): String = clock.now().formatTimeOnly(timeZone)
 
 fun Instant.toLocalDateTimeSystem(): LocalDateTime =
     toLocalDateTime(TimeZone.currentSystemDefault())
 
-fun Instant.formatTimeOnly(): String {
-    val dt = toLocalDateTimeSystem()
+fun Instant.formatTimeOnly(): String =
+    formatTimeOnly(TimeZone.currentSystemDefault())
+
+fun Instant.formatTimeOnly(timeZone: TimeZone): String {
+    val dt = toLocalDateTime(timeZone)
     val hour = dt.hour
     val minute = dt.minute.toString().padStart(2, '0')
     val amPm = if (hour >= 12) "PM" else "AM"
