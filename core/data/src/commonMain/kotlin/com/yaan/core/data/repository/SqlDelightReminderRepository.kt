@@ -12,9 +12,12 @@ import com.yaan.core.domain.alarm.NoOpAlarmScheduler
 import com.yaan.core.domain.model.AlarmAckState
 import com.yaan.core.domain.model.Reminder
 import com.yaan.core.domain.model.ReminderTier
+import com.yaan.core.domain.model.SnoozeDuration
 import com.yaan.core.domain.repository.ReminderRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.Instant
 
@@ -24,6 +27,8 @@ class SqlDelightReminderRepository(
     private val alarmScheduler: AlarmScheduler = NoOpAlarmScheduler(),
 ) : ReminderRepository {
     private val queries = database.yaanDatabaseQueries
+    private val preferenceMutex = Mutex()
+    private var defaultSnoozeDuration: SnoozeDuration = SnoozeDuration.DEFAULT
 
     override fun observeReminders(): Flow<List<Reminder>> {
         return queries.selectAllReminders()
@@ -88,6 +93,15 @@ class SqlDelightReminderRepository(
         } catch (e: Exception) {
             YaanResult.Failure(YaanError.StorageError("Failed to delete reminder $id: ${e.message}", e))
         }
+    }
+
+    override suspend fun getDefaultSnoozeDuration(): SnoozeDuration = preferenceMutex.withLock {
+        defaultSnoozeDuration
+    }
+
+    override suspend fun setDefaultSnoozeDuration(duration: SnoozeDuration): YaanResult<Unit> = preferenceMutex.withLock {
+        defaultSnoozeDuration = duration
+        YaanResult.Success(Unit)
     }
 
     private fun ReminderEntity.toDomain(): Reminder {
