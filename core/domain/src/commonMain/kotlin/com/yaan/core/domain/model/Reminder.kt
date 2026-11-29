@@ -29,4 +29,5 @@ data class Reminder(
     val geofenceRadiusMeters: Double? = null,
     val ackState: AlarmAckState = AlarmAckState.PENDING,
     val createdAt: Instant = nowInstant(),
+    val priority: ReminderPriority = ReminderPriority.NORMAL,
 )
