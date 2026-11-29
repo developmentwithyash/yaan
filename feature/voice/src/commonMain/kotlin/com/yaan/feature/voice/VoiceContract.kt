@@ -10,6 +10,7 @@ enum class VoiceSessionState {
 sealed interface VoiceRecordingState {
     data object Idle : VoiceRecordingState
     data object Recording : VoiceRecordingState
+    data object Paused : VoiceRecordingState
     data object Cancelled : VoiceRecordingState
     data class Error(val reason: String) : VoiceRecordingState
 }
@@ -33,4 +34,13 @@ sealed interface VoiceIntent {
     data object CompleteTranscriptionDispatch : VoiceIntent
     data class SetSpeed(val speed: Float) : VoiceIntent
     data object ToggleMute : VoiceIntent
+    data class AudioFrameSampled(val samples: FloatArray, val timestampMs: Long) : VoiceIntent {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is AudioFrameSampled) return false
+            return timestampMs == other.timestampMs && samples.contentEquals(other.samples)
+        }
+
+        override fun hashCode(): Int = 31 * samples.contentHashCode() + timestampMs.hashCode()
+    }
 }
