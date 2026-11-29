@@ -10,19 +10,46 @@ object AuthGuard {
     const val AUTH_HEADER = "Authorization"
     const val CLIENT_TOKEN_HEADER = "X-Yaan-Client-Token"
 
-    fun validateUserAuth(call: ApplicationCall, targetUserId: String? = null): Boolean {
+    fun extractBearerToken(call: ApplicationCall): String? {
         val authHeader = call.request.headers[AUTH_HEADER]
             ?: call.request.headers[CLIENT_TOKEN_HEADER]
-            ?: return false
+            ?: return null
 
         val token = if (authHeader.startsWith("Bearer ")) {
             authHeader.removePrefix("Bearer ").trim()
         } else {
             authHeader.trim()
         }
+        return token.takeIf { it.isNotEmpty() }
+    }
 
-        if (token.isEmpty() || token.startsWith("INVALID") || token.length < 8) {
+    fun validateJwtBearer(
+        call: ApplicationCall,
+        authenticator: JwtBearerAuthenticator,
+        targetUserId: String? = null
+    ): Boolean {
+        val token = extractBearerToken(call) ?: return false
+        val claims = authenticator.verify(token) ?: return false
+        if (targetUserId != null && claims.sub != targetUserId) return false
+        return true
+    }
+
+    fun validateUserAuth(
+        call: ApplicationCall,
+        targetUserId: String? = null,
+        jwtAuthenticator: JwtBearerAuthenticator? = null
+    ): Boolean {
+        val token = extractBearerToken(call) ?: return false
+
+        if (token.startsWith("INVALID") || token.length < 8) {
             return false
+        }
+
+        // Strict verification whenever client presents a 3-segment JWT token
+        if (token.count { it == '.' } == 2 && jwtAuthenticator != null) {
+            val claims = jwtAuthenticator.verify(token) ?: return false
+            if (targetUserId != null && claims.sub != targetUserId) return false
+            return true
         }
 
         // BOLA Prevention: If targetUserId is specified, prevent cross-user data access
