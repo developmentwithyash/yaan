@@ -22,7 +22,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.focus.onFocusChanged
+import com.yaan.app.desktop.taskListKeyboardNavigation
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -117,6 +120,9 @@ fun PlanScreen(
                         }
                     }
                 }
+                is PlanUiAction.FocusTask -> {
+                    uiState = uiState.copy(focusedTaskKey = action.taskKey)
+                }
                 is PlanUiAction.ToggleTask -> {
                     uiState = when (action.taskKey) {
                         "dueNext" -> uiState.copy(isDueNextDone = !uiState.isDueNextDone)
@@ -161,10 +167,21 @@ fun PlanScreenContent(
         )
     )
 
+    var isFastActionFocused by remember { mutableStateOf(false) }
+    val planTaskKeys = remember { listOf("dueNext", "task1", "task2", "task3", "stream1", "stream2", "stream3") }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
+            .focusable()
+            .taskListKeyboardNavigation(
+                taskKeys = planTaskKeys,
+                currentSelectedKey = state.focusedTaskKey,
+                isTextInputFocused = isFastActionFocused,
+                onSelectionChanged = { onAction(PlanUiAction.FocusTask(it)) },
+                onToggleTask = { onAction(PlanUiAction.ToggleTask(it)) }
+            )
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -478,9 +495,12 @@ fun PlanScreenContent(
             }
 
             // Active Commitment Card
+            val isDueNextFocused = state.focusedTaskKey == "dueNext"
             YaanCard(
                 modifier = Modifier.fillMaxWidth(),
-                backgroundColor = YaanTheme.extendedColors.surfaceContainerLowest
+                backgroundColor = if (isDueNextFocused) YaanTheme.extendedColors.champagneTint.copy(alpha = 0.35f) else YaanTheme.extendedColors.surfaceContainerLowest,
+                borderColor = if (isDueNextFocused) MaterialTheme.colorScheme.primary else YaanTheme.extendedColors.delicateBorder,
+                borderWidth = if (isDueNextFocused) 2.dp else 1.dp
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -709,9 +729,12 @@ fun PlanScreenContent(
             }
 
             // Commitment 1: Client Onboarding Call
+            val isTask1Focused = state.focusedTaskKey == "task1"
             YaanCard(
                 modifier = Modifier.fillMaxWidth(),
-                backgroundColor = YaanTheme.extendedColors.surfaceContainerLowest
+                backgroundColor = if (isTask1Focused) YaanTheme.extendedColors.champagneTint.copy(alpha = 0.35f) else YaanTheme.extendedColors.surfaceContainerLowest,
+                borderColor = if (isTask1Focused) MaterialTheme.colorScheme.primary else YaanTheme.extendedColors.delicateBorder,
+                borderWidth = if (isTask1Focused) 2.dp else 1.dp
             ) {
                 Row(
                     modifier = Modifier
@@ -822,9 +845,12 @@ fun PlanScreenContent(
             }
 
             // Commitment 2: Review PR #418
+            val isTask2Focused = state.focusedTaskKey == "task2"
             YaanCard(
                 modifier = Modifier.fillMaxWidth(),
-                backgroundColor = YaanTheme.extendedColors.surfaceContainerLowest
+                backgroundColor = if (isTask2Focused) YaanTheme.extendedColors.champagneTint.copy(alpha = 0.35f) else YaanTheme.extendedColors.surfaceContainerLowest,
+                borderColor = if (isTask2Focused) MaterialTheme.colorScheme.primary else YaanTheme.extendedColors.delicateBorder,
+                borderWidth = if (isTask2Focused) 2.dp else 1.dp
             ) {
                 Row(
                     modifier = Modifier
@@ -934,9 +960,12 @@ fun PlanScreenContent(
             }
 
             // Commitment 3: Geofence Pharmacy
+            val isTask3Focused = state.focusedTaskKey == "task3"
             YaanCard(
                 modifier = Modifier.fillMaxWidth(),
-                backgroundColor = YaanTheme.extendedColors.surfaceContainerLowest
+                backgroundColor = if (isTask3Focused) YaanTheme.extendedColors.champagneTint.copy(alpha = 0.35f) else YaanTheme.extendedColors.surfaceContainerLowest,
+                borderColor = if (isTask3Focused) MaterialTheme.colorScheme.primary else YaanTheme.extendedColors.delicateBorder,
+                borderWidth = if (isTask3Focused) 2.dp else 1.dp
             ) {
                 Row(
                     modifier = Modifier
@@ -1158,9 +1187,19 @@ fun PlanScreenContent(
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         // Task 1
+                        val isStream1Focused = state.focusedTaskKey == "stream1"
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .then(
+                                    if (isStream1Focused) {
+                                        Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(YaanTheme.extendedColors.champagneTint.copy(alpha = 0.35f))
+                                            .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                                    } else Modifier
+                                )
                                 .clickable { onAction(PlanUiAction.ToggleTask("stream1")) },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1201,9 +1240,19 @@ fun PlanScreenContent(
                         }
 
                         // Task 2
+                        val isStream2Focused = state.focusedTaskKey == "stream2"
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .then(
+                                    if (isStream2Focused) {
+                                        Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(YaanTheme.extendedColors.champagneTint.copy(alpha = 0.35f))
+                                            .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                                    } else Modifier
+                                )
                                 .clickable { onAction(PlanUiAction.ToggleTask("stream2")) },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1245,9 +1294,19 @@ fun PlanScreenContent(
                         }
 
                         // Task 3
+                        val isStream3Focused = state.focusedTaskKey == "stream3"
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .then(
+                                    if (isStream3Focused) {
+                                        Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(YaanTheme.extendedColors.champagneTint.copy(alpha = 0.35f))
+                                            .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp))
+                                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                                    } else Modifier
+                                )
                                 .clickable { onAction(PlanUiAction.ToggleTask("stream3")) },
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1405,7 +1464,9 @@ fun PlanScreenContent(
                             fontSize = 13.sp
                         ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { isFastActionFocused = it.isFocused }
                     )
                 }
                 Spacer(modifier = Modifier.width(6.dp))
