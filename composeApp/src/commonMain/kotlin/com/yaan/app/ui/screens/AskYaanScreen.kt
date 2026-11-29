@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -102,8 +104,15 @@ fun AskYaanScreen(
     memoryRepository: MemoryRepository? = null,
     persistedState: AskYaanUiState? = null,
     onStateChange: ((AskYaanUiState) -> Unit)? = null,
+    focusSearchTrigger: Int = 0,
     modifier: Modifier = Modifier
 ) {
+    val searchFocusRequester = remember { FocusRequester() }
+    LaunchedEffect(focusSearchTrigger) {
+        if (focusSearchTrigger > 0) {
+            runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
     var localState by remember { mutableStateOf(AskYaanUiState()) }
     val uiState = persistedState ?: localState
     val updateState: (AskYaanUiState) -> Unit = { newState ->
@@ -208,6 +217,7 @@ fun AskYaanScreen(
 
     AskYaanScreenContent(
         state = uiState,
+        searchFocusRequester = searchFocusRequester,
         onAction = { action ->
             when (action) {
                 is AskYaanUiAction.UpdateInput -> {
@@ -339,6 +349,7 @@ fun AskYaanScreen(
 fun AskYaanScreenContent(
     state: AskYaanUiState,
     onAction: (AskYaanUiAction) -> Unit,
+    searchFocusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier
 ) {
     val focusManager = LocalFocusManager.current
@@ -818,7 +829,9 @@ fun AskYaanScreenContent(
                                 onAction(AskYaanUiAction.SubmitQuery)
                             }
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .let { base -> searchFocusRequester?.let { base.focusRequester(it) } ?: base }
                     )
                 }
 
