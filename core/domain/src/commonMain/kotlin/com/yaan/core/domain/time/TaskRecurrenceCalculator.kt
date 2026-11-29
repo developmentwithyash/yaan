@@ -15,12 +15,45 @@ enum class TaskRecurrenceInterval {
     MONTHLY,
 }
 
+enum class IntervalType {
+    DAILY,
+    WEEKLY,
+    MONTHLY,
+    CUSTOM_INTERVAL_DAYS,
+}
+
+/**
+ * Configurable recurrence interval rule supporting fixed and custom day intervals (Issue #113).
+ */
+data class RecurrenceRule(
+    val type: IntervalType,
+    val intervalCount: Int = 1,
+) {
+    init {
+        require(intervalCount >= 1) { "intervalCount must be >= 1, was $intervalCount" }
+    }
+}
+
 /**
  * Pure-Kotlin domain calculator that resolves the next scheduled due timestamp
  * for recurring tasks while preserving the original schedule anchor across
- * month-end rollovers, leap years, and overdue completions.
+ * month-end rollovers, leap years, DST shifts, and overdue completions.
  */
 object TaskRecurrenceCalculator {
+
+    fun calculateNextDue(
+        from: Instant,
+        rule: RecurrenceRule,
+        timeZone: TimeZone = TimeZone.UTC,
+    ): Instant {
+        val count = rule.intervalCount
+        return when (rule.type) {
+            IntervalType.DAILY -> from.plus(count, DateTimeUnit.DAY, timeZone)
+            IntervalType.WEEKLY -> from.plus(count, DateTimeUnit.WEEK, timeZone)
+            IntervalType.MONTHLY -> from.plus(count, DateTimeUnit.MONTH, timeZone)
+            IntervalType.CUSTOM_INTERVAL_DAYS -> from.plus(count, DateTimeUnit.DAY, timeZone)
+        }
+    }
 
     fun nextDueEpochMs(
         originalDueEpochMs: Long,

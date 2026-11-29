@@ -45,4 +45,9 @@ sealed interface YaanError {
         override val message: String,
         val cause: Throwable? = null
     ) : YaanError
+
+    data class CircularDependencyError(
+        override val message: String,
+        val cyclePath: List<String> = emptyList()
+    ) : YaanError
 }
