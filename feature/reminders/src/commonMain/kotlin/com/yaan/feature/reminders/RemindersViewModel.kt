@@ -5,16 +5,18 @@ import androidx.lifecycle.viewModelScope
 import com.yaan.core.common.datetime.nowInstant
 import com.yaan.core.common.dispatcher.CoroutineDispatchers
 import com.yaan.core.domain.model.AlarmAckState
+import com.yaan.core.domain.model.SnoozeDuration
 import com.yaan.core.domain.repository.ReminderRepository
-import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.datetime.Instant
 
 class RemindersViewModel(
     private val reminderRepository: ReminderRepository,
     private val dispatchers: CoroutineDispatchers,
+    private val clockNow: () -> Instant = { nowInstant() },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(RemindersState(isLoading = true))
@@ -22,6 +24,7 @@ class RemindersViewModel(
 
     init {
         observeReminders()
+        loadDefaultSnoozeDuration()
     }
 
     private fun observeReminders() {
@@ -29,6 +32,13 @@ class RemindersViewModel(
             reminderRepository.observeReminders().collect { list ->
                 _state.update { it.copy(reminders = list, isLoading = false) }
             }
+        }
+    }
+
+    private fun loadDefaultSnoozeDuration() {
+        viewModelScope.launch(dispatchers.main) {
+            val activeDuration = reminderRepository.getDefaultSnoozeDuration()
+            _state.update { it.copy(defaultSnoozeDuration = activeDuration) }
         }
     }
 
@@ -41,11 +51,12 @@ class RemindersViewModel(
             }
             is RemindersIntent.SnoozeReminder -> {
                 viewModelScope.launch(dispatchers.main) {
+                    val activeSnooze = reminderRepository.getDefaultSnoozeDuration()
                     val existingResult = reminderRepository.getReminderById(intent.id)
                     existingResult.onSuccess { existing ->
                         if (existing != null) {
                             val updated = existing.copy(
-                                triggerTime = nowInstant() + 10.minutes,
+                                triggerTime = clockNow() + activeSnooze.duration,
                                 ackState = AlarmAckState.SNOOZED,
                             )
                             reminderRepository.scheduleReminder(updated)
@@ -58,6 +69,13 @@ class RemindersViewModel(
             is RemindersIntent.DeleteReminder -> {
                 viewModelScope.launch(dispatchers.main) {
                     reminderRepository.deleteReminder(intent.id)
+                }
+            }
+            is RemindersIntent.SetDefaultSnoozeDuration -> {
+                viewModelScope.launch(dispatchers.main) {
+                    reminderRepository.setDefaultSnoozeDuration(intent.duration).onSuccess {
+                        _state.update { it.copy(defaultSnoozeDuration = intent.duration) }
+                    }
                 }
             }
         }

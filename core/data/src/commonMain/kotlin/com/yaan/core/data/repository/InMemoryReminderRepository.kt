@@ -4,6 +4,7 @@ import com.yaan.core.common.result.YaanError
 import com.yaan.core.common.result.YaanResult
 import com.yaan.core.domain.model.AlarmAckState
 import com.yaan.core.domain.model.Reminder
+import com.yaan.core.domain.model.SnoozeDuration
 import com.yaan.core.domain.repository.ReminderRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.sync.withLock
 class InMemoryReminderRepository : ReminderRepository {
     private val mutex = Mutex()
     private val remindersFlow = MutableStateFlow<List<Reminder>>(emptyList())
+    private var defaultSnoozeDuration: SnoozeDuration = SnoozeDuration.DEFAULT
 
     override fun observeReminders(): Flow<List<Reminder>> = remindersFlow.asStateFlow()
 
@@ -51,6 +53,15 @@ class InMemoryReminderRepository : ReminderRepository {
 
     override suspend fun deleteReminder(id: String): YaanResult<Unit> = mutex.withLock {
         remindersFlow.value = remindersFlow.value.filterNot { it.id == id }
+        YaanResult.Success(Unit)
+    }
+
+    override suspend fun getDefaultSnoozeDuration(): SnoozeDuration = mutex.withLock {
+        defaultSnoozeDuration
+    }
+
+    override suspend fun setDefaultSnoozeDuration(duration: SnoozeDuration): YaanResult<Unit> = mutex.withLock {
+        defaultSnoozeDuration = duration
         YaanResult.Success(Unit)
     }
 }
