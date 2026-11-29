@@ -88,4 +88,31 @@ class CaptureViewModelTest {
         assertEquals(1, noteRepo.notes.size)
         assertEquals(listOf("security", "release"), noteRepo.notes.first().tags.map { it.name })
     }
+
+    @Test
+    fun testUpdateInputPopulatesUrgencyAndLanguageAndDeduplicatesRapidSubmit() = runTest {
+        val taskRepo = TestTaskRepo()
+        val noteRepo = TestNoteRepo()
+        val useCase = CaptureIntentUseCase(taskRepo, noteRepo)
+        var nowMs = 50_000L
+        val viewModel = CaptureViewModel(
+            captureIntentUseCase = useCase,
+            dispatchers = com.yaan.core.common.dispatcher.TestCoroutineDispatchers(),
+            clockNowMs = { nowMs }
+        )
+
+        viewModel.onIntent(CaptureIntent.UpdateInput("TODO: Fix critical bug ASAP"))
+        assertEquals(CaptureUrgencyLevel.HIGH, viewModel.state.value.suggestedUrgency)
+        assertEquals("en", viewModel.state.value.detectedLanguage?.isoCode)
+
+        viewModel.onIntent(CaptureIntent.Submit)
+        assertEquals(1, taskRepo.tasks.size)
+
+        // Rapid identical submit within 5s window should be ignored cleanly
+        nowMs += 1_000L
+        viewModel.onIntent(CaptureIntent.UpdateInput("TODO: Fix critical bug ASAP"))
+        viewModel.onIntent(CaptureIntent.Submit)
+        assertEquals(1, taskRepo.tasks.size)
+        assertEquals("Duplicate capture ignored within deduplication window.", viewModel.state.value.feedbackMessage)
+    }
 }
