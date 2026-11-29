@@ -1,6 +1,9 @@
 package com.yaan.app
 
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyShortcut
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
@@ -10,6 +13,8 @@ import com.yaan.app.desktop.DesktopWindowStateManager
 import com.yaan.app.desktop.JvmDesktopPreferencesStore
 import com.yaan.app.desktop.KeyboardShortcutAction
 import java.awt.Dimension
+
+val GLOBAL_SEARCH_KEY_SHORTCUT = KeyShortcut(Key.F, meta = true, shift = true)
 
 fun main() = application {
     val windowStateManager = DesktopWindowStateManager(JvmDesktopPreferencesStore())
@@ -47,6 +52,16 @@ fun main() = application {
             } ?: false
         }
     ) {
+        MenuBar {
+            Menu("Search") {
+                Item(
+                    text = "Global Vault Search",
+                    shortcut = GLOBAL_SEARCH_KEY_SHORTCUT,
+                    onClick = { shortcutHandler?.invoke(KeyboardShortcutAction.OPEN_GLOBAL_SEARCH) }
+                )
+            }
+        }
+
         // Enforce minimum window dimension constraints
         window.minimumSize = Dimension(
             DesktopWindowStateManager.MIN_WIDTH_DP,

@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.yaan.app.desktop.dismissOnEscape
+import com.yaan.app.desktop.modalFocusTrap
 import com.yaan.app.ui.components.YaanChip
 import com.yaan.app.ui.components.YaanPrimaryButton
 import com.yaan.app.ui.components.YaanSecondaryButton
@@ -111,6 +112,7 @@ fun UserAccountModal(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 16.dp)
+                .modalFocusTrap()
                 .dismissOnEscape(onDismissRequest = onDismiss)
         ) {
             Column(

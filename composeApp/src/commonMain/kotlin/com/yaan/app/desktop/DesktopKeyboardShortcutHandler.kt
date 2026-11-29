@@ -5,6 +5,7 @@ import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 
@@ -13,6 +14,7 @@ import androidx.compose.ui.input.key.type
  */
 enum class KeyboardShortcutAction {
     OPEN_QUICK_CAPTURE,
+    OPEN_GLOBAL_SEARCH,
     NAVIGATE_HOME,
     NAVIGATE_PLAN,
     NAVIGATE_NOTES,
@@ -22,7 +24,7 @@ enum class KeyboardShortcutAction {
 }
 
 /**
- * Keyboard event processor for desktop window shortcuts (Closes #21).
+ * Keyboard event processor for desktop window shortcuts (Closes #21, #133).
  */
 object DesktopKeyboardShortcutHandler {
 
@@ -33,11 +35,16 @@ object DesktopKeyboardShortcutHandler {
         isCtrlOrMeta: Boolean,
         key: Key,
         eventType: KeyEventType,
+        isShiftPressed: Boolean = false,
         onAction: (KeyboardShortcutAction) -> Unit
     ): Boolean {
         if (eventType != KeyEventType.KeyDown) return false
 
         return when {
+            isCtrlOrMeta && isShiftPressed && (key == Key.F) -> {
+                onAction(KeyboardShortcutAction.OPEN_GLOBAL_SEARCH)
+                true
+            }
             isCtrlOrMeta && (key == Key.K) -> {
                 onAction(KeyboardShortcutAction.OPEN_QUICK_CAPTURE)
                 true
@@ -86,6 +93,7 @@ object DesktopKeyboardShortcutHandler {
             isCtrlOrMeta = isModifier,
             key = event.key,
             eventType = event.type,
+            isShiftPressed = event.isShiftPressed,
             onAction = onAction
         )
     }

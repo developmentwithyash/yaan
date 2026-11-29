@@ -84,6 +84,7 @@ fun YaanApp(
     var isBrandScreenVisible by remember { mutableStateOf(false) }
     var isAppInitializing by remember { mutableStateOf(true) }
     var askYaanUiState by remember { mutableStateOf(AskYaanUiState()) }
+    var askYaanFocusRequestTick by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
         delay(1600)
@@ -93,6 +94,12 @@ fun YaanApp(
     val handleShortcutAction: (KeyboardShortcutAction) -> Unit = { action ->
         when (action) {
             KeyboardShortcutAction.OPEN_QUICK_CAPTURE -> isLiveVoiceOpen = true
+            KeyboardShortcutAction.OPEN_GLOBAL_SEARCH -> {
+                isLiveVoiceOpen = false
+                isBrandScreenVisible = false
+                currentDestination = YaanDestination.AskYaan
+                askYaanFocusRequestTick++
+            }
             KeyboardShortcutAction.NAVIGATE_HOME -> currentDestination = YaanDestination.Home
             KeyboardShortcutAction.NAVIGATE_PLAN -> currentDestination = YaanDestination.Plan
             KeyboardShortcutAction.NAVIGATE_NOTES -> currentDestination = YaanDestination.Notes
@@ -172,7 +179,8 @@ fun YaanApp(
                                 taskRepository = resolvedTaskRepo,
                                 memoryRepository = resolvedMemoryRepo,
                                 persistedState = askYaanUiState,
-                                onStateChange = { askYaanUiState = it }
+                                onStateChange = { askYaanUiState = it },
+                                focusSearchTrigger = askYaanFocusRequestTick,
                             )
                             YaanDestination.Notes -> NotesScreen(
                                 onNavigateToAskYaan = { currentDestination = YaanDestination.AskYaan },
