@@ -2,6 +2,7 @@ package com.yaan.core.data.repository
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
+import app.cash.sqldelight.db.SqlDriver
 import com.yaan.core.common.dispatcher.CoroutineDispatchers
 import com.yaan.core.common.result.YaanError
 import com.yaan.core.common.result.YaanResult
@@ -33,6 +34,7 @@ class SqlDelightNoteRepository(
     private val cipher: YaanCipher? = null,
     private val keyManager: VaultKeyManager? = null,
     private val cache: LruNoteCache = LruNoteCache(),
+    private val driver: SqlDriver? = null,
 ) : NoteRepository {
     private val queries = database.yaanDatabaseQueries
 
@@ -62,6 +64,23 @@ class SqlDelightNoteRepository(
     }
 
     suspend fun cacheMetrics(): CacheMetrics = cache.metrics()
+
+    suspend fun performMaintenance(driverOverride: SqlDriver? = driver): YaanResult<Unit> = withContext(dispatchers.io) {
+        val activeDriver = driverOverride
+            ?: return@withContext YaanResult.Failure(
+                YaanError.StorageError("SqlDriver is required to perform SQLite maintenance.")
+            )
+        try {
+            activeDriver.execute(null, "VACUUM;", 0)
+            activeDriver.execute(null, "REINDEX;", 0)
+            cache.clear()
+            YaanResult.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            YaanResult.Failure(YaanError.StorageError("Failed to run SQLite maintenance: ${e.message}", e))
+        }
+    }
 
     override suspend fun getNoteById(id: String): YaanResult<Note?> {
         cache.get(id)?.let { cached ->
