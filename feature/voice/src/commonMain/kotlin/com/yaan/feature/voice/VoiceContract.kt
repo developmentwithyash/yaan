@@ -20,6 +20,8 @@ data class VoiceState(
     val transcriptText: String = "",
     val playbackSpeed: Float = 1.0f,
     val isMuted: Boolean = false,
+    val pendingTranscriptionDispatch: Boolean = false,
+    val durationLimitNotice: String? = null,
 )
 
 sealed interface VoiceIntent {
@@ -27,6 +29,8 @@ sealed interface VoiceIntent {
     data object CancelRecording : VoiceIntent
     data class DeviceDisconnected(val reason: String = "Audio input device disconnected") : VoiceIntent
     data object DismissRecordingError : VoiceIntent
+    data object DismissDurationNotice : VoiceIntent
+    data object CompleteTranscriptionDispatch : VoiceIntent
     data class SetSpeed(val speed: Float) : VoiceIntent
     data object ToggleMute : VoiceIntent
 }

@@ -13,7 +13,11 @@ import kotlinx.coroutines.launch
 class VoiceViewModel(
     private val dispatchers: CoroutineDispatchers,
     private val captureDriver: AudioCaptureDriver = NoOpAudioCaptureDriver(),
+    private val maxRecordingDurationMs: Long = MAX_RECORDING_DURATION_MS,
+    private val onAutoStopTranscription: () -> Unit = {},
 ) : ViewModel() {
+
+    private var watchdogJob: kotlinx.coroutines.Job? = null
 
     private val _state = MutableStateFlow(VoiceState())
     val state = _state.asStateFlow()
@@ -50,6 +54,17 @@ class VoiceViewModel(
             is VoiceIntent.DismissRecordingError -> {
                 _state.update { it.copy(recordingState = VoiceRecordingState.Idle) }
             }
+            is VoiceIntent.DismissDurationNotice -> {
+                _state.update { it.copy(durationLimitNotice = null) }
+            }
+            is VoiceIntent.CompleteTranscriptionDispatch -> {
+                _state.update {
+                    it.copy(
+                        sessionState = VoiceSessionState.IDLE,
+                        pendingTranscriptionDispatch = false
+                    )
+                }
+            }
             is VoiceIntent.SetSpeed -> {
                 _state.update { it.copy(playbackSpeed = intent.speed) }
             }
@@ -60,18 +75,22 @@ class VoiceViewModel(
     }
 
     private fun toggleListening() {
-        if (_state.value.sessionState == VoiceSessionState.IDLE) {
+        if (_state.value.sessionState != VoiceSessionState.LISTENING) {
             try {
                 captureDriver.startCapture()
                 _state.update {
                     it.copy(
                         sessionState = VoiceSessionState.LISTENING,
-                        recordingState = VoiceRecordingState.Recording
+                        recordingState = VoiceRecordingState.Recording,
+                        pendingTranscriptionDispatch = false,
+                        durationLimitNotice = null
                     )
                 }
+                startDurationWatchdog()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                cancelDurationWatchdog()
                 val reason = e.message?.takeIf { msg -> msg.isNotBlank() }
                     ?: "Failed to start audio capture"
                 YaanLogger.w("VoiceViewModel", e) { "Audio capture start failed: $reason" }
@@ -83,6 +102,7 @@ class VoiceViewModel(
                 }
             }
         } else {
+            cancelDurationWatchdog()
             runCatching { captureDriver.stopCapture() }
                 .onFailure { e ->
                     YaanLogger.w("VoiceViewModel", e) { "Audio capture stop failed: ${e.message}" }
@@ -97,6 +117,7 @@ class VoiceViewModel(
     }
 
     private fun cancelRecording() {
+        cancelDurationWatchdog()
         runCatching { captureDriver.cancelCapture() }
             .onFailure { e ->
                 YaanLogger.w("VoiceViewModel", e) { "Audio capture cancel failed: ${e.message}" }
@@ -105,12 +126,14 @@ class VoiceViewModel(
             it.copy(
                 sessionState = VoiceSessionState.IDLE,
                 recordingState = VoiceRecordingState.Cancelled,
-                transcriptText = ""
+                transcriptText = "",
+                pendingTranscriptionDispatch = false
             )
         }
     }
 
     private fun handleCaptureInterruption(reason: String) {
+        cancelDurationWatchdog()
         runCatching { captureDriver.cancelCapture() }
             .onFailure { e ->
                 YaanLogger.w("VoiceViewModel", e) { "Cleanup after disconnect failed: ${e.message}" }
@@ -119,8 +142,52 @@ class VoiceViewModel(
         _state.update {
             it.copy(
                 sessionState = VoiceSessionState.IDLE,
-                recordingState = VoiceRecordingState.Error(safeReason)
+                recordingState = VoiceRecordingState.Error(safeReason),
+                pendingTranscriptionDispatch = false
             )
         }
+    }
+
+    private fun startDurationWatchdog() {
+        cancelDurationWatchdog()
+        if (maxRecordingDurationMs <= 0L) return
+        watchdogJob = viewModelScope.launch(dispatchers.default) {
+            kotlinx.coroutines.delay(maxRecordingDurationMs)
+            onMaxDurationReached()
+        }
+    }
+
+    private fun cancelDurationWatchdog() {
+        watchdogJob?.cancel()
+        watchdogJob = null
+    }
+
+    private fun onMaxDurationReached() {
+        if (_state.value.sessionState != VoiceSessionState.LISTENING) return
+        watchdogJob = null
+        runCatching { captureDriver.stopCapture() }
+            .onFailure { e ->
+                YaanLogger.w("VoiceViewModel", e) { "Watchdog auto-stop capture failed: ${e.message}" }
+            }
+        _state.update {
+            it.copy(
+                sessionState = VoiceSessionState.THINKING,
+                recordingState = VoiceRecordingState.Idle,
+                pendingTranscriptionDispatch = true,
+                durationLimitNotice = MAX_DURATION_REACHED_MESSAGE
+            )
+        }
+        onAutoStopTranscription()
+    }
+
+    override fun onCleared() {
+        cancelDurationWatchdog()
+        super.onCleared()
+    }
+
+    companion object {
+        const val MAX_RECORDING_DURATION_MS: Long = 10L * 60L * 1000L
+        const val MAX_DURATION_REACHED_MESSAGE: String =
+            "Maximum recording duration (10 minutes) reached. Recording auto-stopped and sent for transcription."
     }
 }

@@ -86,6 +86,8 @@ import com.yaan.core.domain.repository.MemoryRepository
 import com.yaan.core.domain.repository.NoteRepository
 import com.yaan.core.domain.repository.TaskRepository
 import com.yaan.feature.voice.VoiceSessionState
+import com.yaan.feature.voice.VoiceViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -134,6 +136,7 @@ fun LiveVoiceModal(
     val voiceLabels = listOf("Voice: British", "Voice: American", "Voice: Australian")
 
     var isMuted by remember { mutableStateOf(false) }
+    var durationLimitNotice by remember { mutableStateOf<String?>(null) }
 
     fun executeVoiceCommand(command: String) {
         val cleanCmd = command.trim()
@@ -150,6 +153,22 @@ fun LiveVoiceModal(
 
             if (!isMuted) {
                 voiceSpeaker.speak(result.replyText, speeds[speedIndex], voiceLangs[voiceIndex])
+            }
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(sessionState) {
+        if (sessionState == VoiceSessionState.LISTENING) {
+            durationLimitNotice = null
+            delay(VoiceViewModel.MAX_RECORDING_DURATION_MS)
+            durationLimitNotice = VoiceViewModel.MAX_DURATION_REACHED_MESSAGE
+            val captured = typedPrompt.trim()
+            typedPrompt = ""
+            if (captured.isNotEmpty()) {
+                executeVoiceCommand(captured)
+            } else {
+                sessionState = VoiceSessionState.THINKING
+                yaanResponse = VoiceViewModel.MAX_DURATION_REACHED_MESSAGE
             }
         }
     }
@@ -300,6 +319,36 @@ fun LiveVoiceModal(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 )
+            }
+
+            AnimatedVisibility(visible = durationLimitNotice != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = durationLimitNotice.orEmpty(),
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            fontSize = 11.sp
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Dismiss",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        ),
+                        modifier = Modifier.clickable { durationLimitNotice = null }
+                    )
+                }
             }
 
             // ── 2. Kinetic 3D Golden Orb ──────────────────────────────────────
