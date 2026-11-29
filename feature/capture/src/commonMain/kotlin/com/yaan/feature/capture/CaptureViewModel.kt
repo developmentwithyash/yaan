@@ -21,10 +21,12 @@ class CaptureViewModel(
         when (intent) {
             is CaptureIntent.UpdateInput -> {
                 val urls = QuickCaptureParser.extractUrlPreviews(intent.text)
+                val tags = HashtagExtractor.extractTags(intent.text)
                 _state.update {
                     it.copy(
                         inputText = intent.text,
-                        detectedUrls = urls
+                        detectedUrls = urls,
+                        detectedTags = tags,
                     )
                 }
             }
@@ -43,13 +45,14 @@ class CaptureViewModel(
 
         _state.update { it.copy(isSubmitting = true) }
         viewModelScope.launch(dispatchers.main) {
-            val result = captureIntentUseCase(input)
+            val result = captureIntentUseCase(input, explicitTags = _state.value.detectedTags)
             result.fold(
                 onSuccess = { message ->
                     _state.update {
                         it.copy(
                             inputText = "",
                             detectedUrls = emptyList(),
+                            detectedTags = emptyList(),
                             isSubmitting = false,
                             feedbackMessage = message
                         )
