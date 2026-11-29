@@ -13,4 +13,5 @@ data class MemoryItem(
     val citationSourceId: String? = null,
     val createdAt: Instant = nowInstant(),
     val expiresAt: Instant? = null,
+    val isPinned: Boolean = false,
 )
