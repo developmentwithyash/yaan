@@ -120,24 +120,32 @@ object YaanTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalYaanMotion.current
+
+    val reducedMotion: ReducedMotionConfig
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalReducedMotion.current
 }
 
 @Composable
 fun YaanTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    reducedMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
     val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
     val spacing = YaanSpacing()
     val elevation = YaanElevation()
-    val motion = YaanMotion()
+    val baseMotion = YaanMotion()
+    val reducedMotionConfig = ReducedMotionConfig(isEnabled = reducedMotion, motion = baseMotion)
 
     CompositionLocalProvider(
         LocalYaanColors provides extendedColors,
         LocalYaanSpacing provides spacing,
         LocalYaanElevation provides elevation,
-        LocalYaanMotion provides motion,
+        LocalYaanMotion provides reducedMotionConfig.activeMotion,
+        LocalReducedMotion provides reducedMotionConfig,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
@@ -151,8 +159,9 @@ fun YaanTheme(
 @Composable
 fun YaanTheme(
     themeMode: ThemeMode,
+    reducedMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val isDark = themeMode.isDark(isSystemInDarkTheme())
-    YaanTheme(darkTheme = isDark, content = content)
+    YaanTheme(darkTheme = isDark, reducedMotion = reducedMotion, content = content)
 }
