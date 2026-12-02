@@ -8,5 +8,9 @@ enum class YaanDestination(val title: String) {
     Plan(title = "Plan"),
     AskYaan(title = "Ask YAAN"),
     Notes(title = "Notes"),
-    You(title = "You"),
+    You(title = "You");
+
+    companion object {
+        fun fromDeepLink(uri: String): DeepLinkParseResult = DeepLinkRouter.parse(uri)
+    }
 }
