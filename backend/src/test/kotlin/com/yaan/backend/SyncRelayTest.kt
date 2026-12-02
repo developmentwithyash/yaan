@@ -6,6 +6,8 @@ import com.yaan.backend.sync.EntityType
 import com.yaan.backend.sync.SyncPushRequest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SyncRelayTest {
@@ -80,5 +82,41 @@ class SyncRelayTest {
         // Push identical envelope again
         val res2 = service.push(SyncPushRequest(userId, "dev-1", listOf(env)))
         assertEquals(0, res2.acceptedCount) // Deduplicated
+    }
+
+    @Test
+    fun `pull hasMore is false when exact limit remaining envelopes exist after sinceLamport`() {
+        val service = CrdtRelayService()
+        val userId = "user-pagination"
+        val envelopes = (1L..5L).map { lamport ->
+            EncryptedSyncEnvelope(
+                id = "env-$lamport",
+                userId = userId,
+                deviceId = "dev-1",
+                entityType = EntityType.NOTE,
+                ciphertext = "cipher_$lamport",
+                nonce = "nonce_$lamport",
+                lamportClock = lamport,
+                timestampMs = lamport * 1000L
+            )
+        }
+        service.push(SyncPushRequest(userId, "dev-1", envelopes))
+
+        // Historical = 1, 2, 3. Remaining > 3 = [4, 5] (exact limit = 2) -> hasMore MUST be false
+        val exactPage = service.pull(userId = userId, sinceLamport = 3L, limit = 2)
+        assertEquals(listOf("env-4", "env-5"), exactPage.envelopes.map { it.id })
+        assertFalse(exactPage.hasMore, "Exact remaining count matching limit should not falsely set hasMore=true")
+
+        // Remaining > 2 = [3, 4, 5] with limit = 2 -> returns [3, 4] and hasMore MUST be true
+        val partialPage = service.pull(userId = userId, sinceLamport = 2L, limit = 2)
+        assertEquals(listOf("env-3", "env-4"), partialPage.envelopes.map { it.id })
+        assertTrue(partialPage.hasMore)
+
+        assertFailsWith<IllegalArgumentException> {
+            service.pull(userId = userId, sinceLamport = 0L, limit = 0)
+        }
+        assertFailsWith<IllegalArgumentException> {
+            service.pull(userId = userId, sinceLamport = -1L, limit = 10)
+        }
     }
 }

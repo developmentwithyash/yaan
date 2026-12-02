@@ -55,21 +55,26 @@ class CrdtRelayService {
     }
 
     fun pull(userId: String, sinceLamport: Long, limit: Int = 100): SyncPullResponse {
+        require(sinceLamport >= 0L) { "sinceLamport must be non-negative: $sinceLamport" }
+        require(limit > 0) { "limit must be positive: $limit" }
+
         val userList = store[userId] ?: emptyList()
         val userLamport = highestLamportPerUser[userId]?.get() ?: 0L
 
-        val filtered = synchronized(userList) {
-            userList
+        val (page, hasMore) = synchronized(userList) {
+            val matching = userList
+                .asSequence()
                 .filter { it.lamportClock > sinceLamport }
-                .sortedBy { it.lamportClock }
-                .take(limit)
+                .sortedWith(compareBy<EncryptedSyncEnvelope> { it.lamportClock }.thenBy { it.id })
+                .toList()
+            matching.take(limit) to (matching.size > limit)
         }
 
         return SyncPullResponse(
             userId = userId,
-            envelopes = filtered,
+            envelopes = page,
             highestLamport = userLamport,
-            hasMore = (userList.size - filtered.size) > 0 && filtered.size == limit
+            hasMore = hasMore
         )
     }
 
