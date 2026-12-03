@@ -21,6 +21,7 @@ class TasksViewModel(
     private val resolveTaskChecklistUseCase: ResolveTaskChecklistUseCase,
     private val dispatchers: CoroutineDispatchers,
     private val nowEpochMs: () -> Long = { nowInstant().toEpochMilliseconds() },
+    private val rolloverHandler: RecurringTaskRolloverHandler = RecurringTaskRolloverHandler(),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TasksState(isLoading = true))
@@ -108,6 +109,58 @@ class TasksViewModel(
             }
             is TasksIntent.DismissBatchReport -> {
                 _state.update { it.copy(lastBatchReport = null, errorMessage = null) }
+            }
+            is TasksIntent.RollOverRecurringTasks -> {
+                rollOverRecurringTasks()
+            }
+        }
+    }
+
+    private fun rollOverRecurringTasks() {
+        viewModelScope.launch(dispatchers.main) {
+            val now = Instant.fromEpochMilliseconds(nowEpochMs())
+            val fetched = resolveTaskChecklistUseCase.getTasks()
+            val allTasks = when (fetched) {
+                is YaanResult.Success -> fetched.data
+                is YaanResult.Failure -> {
+                    _state.update { it.copy(errorMessage = fetched.error.message) }
+                    return@launch
+                }
+            }
+
+            val specs = mutableListOf<RecurringTaskSpec>()
+            val skipped = linkedSetOf<String>()
+            for (task in allTasks) {
+                val interval = rolloverHandler.resolveIntervalFromTask(task)
+                if (interval == null) {
+                    skipped.add(task.id)
+                } else {
+                    specs.add(RecurringTaskSpec(task, interval))
+                }
+            }
+
+            val evaluation = rolloverHandler.rollOverOverdueTasks(specs = specs, now = now)
+            skipped.addAll(evaluation.skippedIds)
+
+            val persisted = mutableListOf<Task>()
+            val errors = linkedMapOf<String, String>()
+            for (updated in evaluation.updatedTasks) {
+                val newDueAt = updated.dueAt ?: continue
+                when (val res = resolveTaskChecklistUseCase.rescheduleTask(updated.id, newDueAt)) {
+                    is YaanResult.Success -> persisted.add(res.data)
+                    is YaanResult.Failure -> errors[updated.id] = res.error.message
+                }
+            }
+
+            _state.update {
+                it.copy(
+                    lastRolloverResult = RolloverResult(
+                        updatedTasks = persisted,
+                        skippedIds = skipped,
+                        errors = errors,
+                    ),
+                    errorMessage = if (errors.isEmpty()) it.errorMessage else "Some recurring tasks failed to roll over.",
+                )
             }
         }
     }
