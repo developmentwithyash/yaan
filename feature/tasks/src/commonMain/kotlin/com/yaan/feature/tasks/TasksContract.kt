@@ -35,6 +35,7 @@ data class TasksState(
     val selectedTaskIds: Set<String> = emptySet(),
     val isBatchExecuting: Boolean = false,
     val lastBatchReport: BatchActionReport? = null,
+    val lastRolloverResult: RolloverResult? = null,
     val errorMessage: String? = null,
 )
 
@@ -47,4 +48,5 @@ sealed interface TasksIntent {
     data object ClearSelection : TasksIntent
     data class ExecuteBatchAction(val action: BatchTaskAction) : TasksIntent
     data object DismissBatchReport : TasksIntent
+    data object RollOverRecurringTasks : TasksIntent
 }

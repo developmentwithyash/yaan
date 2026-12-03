@@ -14,6 +14,8 @@ class ResolveTaskChecklistUseCase(
 ) {
     fun observeTasks(): Flow<List<Task>> = taskRepository.observeTasks()
 
+    suspend fun getTasks(): YaanResult<List<Task>> = taskRepository.getTasks()
+
     suspend fun toggleCompleted(taskId: String): YaanResult<Task> =
         taskRepository.toggleTaskCompleted(taskId)
 
