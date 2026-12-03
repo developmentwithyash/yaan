@@ -11,7 +11,9 @@ import com.yaan.core.data.cache.LruNoteCache
 import com.yaan.core.data.crypto.VaultKeyManager
 import com.yaan.core.data.crypto.YaanCipher
 import com.yaan.core.data.db.NoteEntity
+import com.yaan.core.data.db.TransactionMetricsListener
 import com.yaan.core.data.db.YaanDatabase
+import com.yaan.core.data.db.transactionWithMetrics
 import com.yaan.core.domain.model.AudioMemoMetadata
 import com.yaan.core.domain.model.Note
 import com.yaan.core.domain.model.VaultTag
@@ -35,6 +37,7 @@ class SqlDelightNoteRepository(
     private val keyManager: VaultKeyManager? = null,
     private val cache: LruNoteCache = LruNoteCache(),
     private val driver: SqlDriver? = null,
+    private val transactionMetricsListener: TransactionMetricsListener? = null,
 ) : NoteRepository {
     private val queries = database.yaanDatabaseQueries
 
@@ -114,7 +117,10 @@ class SqlDelightNoteRepository(
         if (notes.isEmpty()) return@withContext YaanResult.Success(Unit)
         try {
             val now = com.yaan.core.common.datetime.nowInstant().toEpochMilliseconds()
-            database.transaction {
+            database.transactionWithMetrics(
+                listener = transactionMetricsListener,
+                operationName = "notes.upsertBatch",
+            ) {
                 for (note in notes) {
                     persistNoteRecord(note, now)
                 }
