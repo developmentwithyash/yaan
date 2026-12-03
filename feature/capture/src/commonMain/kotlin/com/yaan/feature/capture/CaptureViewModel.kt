@@ -23,13 +23,14 @@ class CaptureViewModel(
     fun onIntent(intent: CaptureIntent) {
         when (intent) {
             is CaptureIntent.UpdateInput -> {
-                val urls = QuickCaptureParser.extractUrlPreviews(intent.text)
-                val tags = HashtagExtractor.extractTags(intent.text)
-                val urgency = CaptureUrgencyClassifier.classify(intent.text)
-                val language = if (intent.text.isBlank()) null else CaptureLanguageDetector.detect(intent.text)
+                val sanitized = ContentSanitizer.sanitize(intent.text)
+                val urls = QuickCaptureParser.extractUrlPreviews(sanitized)
+                val tags = HashtagExtractor.extractTags(sanitized)
+                val urgency = CaptureUrgencyClassifier.classify(sanitized)
+                val language = if (sanitized.isBlank()) null else CaptureLanguageDetector.detect(sanitized)
                 _state.update {
                     it.copy(
-                        inputText = intent.text,
+                        inputText = sanitized,
                         detectedUrls = urls,
                         detectedTags = tags,
                         suggestedUrgency = urgency,
@@ -47,7 +48,7 @@ class CaptureViewModel(
     }
 
     private fun submitCurrentInput() {
-        val input = _state.value.inputText
+        val input = ContentSanitizer.sanitize(_state.value.inputText)
         if (input.isBlank()) return
         if (draftDeduplicator.isDuplicate(input, clockNowMs())) {
             _state.update { it.copy(feedbackMessage = "Duplicate capture ignored within deduplication window.") }
