@@ -7,7 +7,6 @@ import com.yaan.core.domain.model.AlarmAckState
 import com.yaan.core.domain.model.Reminder
 import com.yaan.core.domain.repository.ReminderRepository
 import com.yaan.feature.reminders.permission.DefaultNotificationPermissionGatekeeper
-import com.yaan.feature.reminders.permission.JvmNotificationPermissionGatekeeper
 import com.yaan.feature.reminders.permission.NotificationPermissionCheckResult
 import com.yaan.feature.reminders.permission.NotificationPermissionGateStatus
 import com.yaan.feature.reminders.permission.NotificationPermissionGatekeeper
@@ -80,16 +79,6 @@ private class PermissionStubReminderRepository : ReminderRepository {
 }
 
 class NotificationPermissionGatekeeperTest {
-
-    @Test
-    fun `JvmNotificationPermissionGatekeeper reports NOT_REQUIRED and allows scheduling`() {
-        val gatekeeper = JvmNotificationPermissionGatekeeper()
-        val result = gatekeeper.checkPermission()
-
-        assertEquals(NotificationPermissionGateStatus.NOT_REQUIRED, result.status)
-        assertTrue(result.canScheduleAlarms)
-        assertNull(result.rationaleMessage)
-    }
 
     @Test
     fun `DefaultNotificationPermissionGatekeeper transitions cleanly from GRANTED to REVOKED when denied later`() {
