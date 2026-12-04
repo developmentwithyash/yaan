@@ -2,7 +2,9 @@ package com.yaan.backend.sync
 
 import com.yaan.backend.auth.AuthGuard
 import com.yaan.backend.auth.JwtBearerAuthenticator
+import com.yaan.backend.ratelimit.RateLimitingMiddleware
 import com.yaan.backend.ratelimit.TokenBucketRateLimiter
+import com.yaan.backend.ratelimit.installRateLimiting
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.createRouteScopedPlugin
@@ -43,8 +45,14 @@ fun Route.syncRoutes(
     wsSessionRegistry: WebSocketSessionRegistry = WebSocketSessionRegistry(),
 ) {
     val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    val syncRateLimitingMiddleware = RateLimitingMiddleware(
+        burstCapacity = rateLimiter.capacity,
+        refillPerSecond = rateLimiter.refillTokensPerSecond,
+        rateLimiter = rateLimiter,
+    )
 
     route("/api/v1/sync") {
+        installRateLimiting(syncRateLimitingMiddleware)
         post("/push") {
             try {
                 val rawBody = call.receiveText()
@@ -72,13 +80,6 @@ fun Route.syncRoutes(
                         }
                         is IdempotencyLookupResult.Miss -> Unit
                     }
-                }
-
-                // Rate limiting check per user
-                if (!rateLimiter.tryAcquire(request.userId)) {
-                    call.response.header("Retry-After", "1")
-                    call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Rate limit exceeded. Too many requests."))
-                    return@post
                 }
 
                 val response = relayService.push(request)
