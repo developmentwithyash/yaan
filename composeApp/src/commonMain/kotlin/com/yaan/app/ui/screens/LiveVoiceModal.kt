@@ -54,6 +54,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +81,7 @@ import com.yaan.app.ui.components.YaanChip
 import com.yaan.app.ui.components.YaanPrimaryButton
 import com.yaan.app.ui.state.ProposedActionUi
 import com.yaan.app.ui.theme.YaanTheme
+import com.yaan.app.ui.voice.TranscriptScrollCoordinator
 import com.yaan.app.voice.PlatformVoiceSpeaker
 import com.yaan.core.common.datetime.nowInstant
 import com.yaan.core.domain.model.Task
@@ -138,6 +141,24 @@ fun LiveVoiceModal(
 
     var isMuted by remember { mutableStateOf(false) }
     var durationLimitNotice by remember { mutableStateOf<String?>(null) }
+    val scrollState = rememberScrollState()
+    val scrollCoordinator = remember { TranscriptScrollCoordinator() }
+    val scrollUiState by scrollCoordinator.state.collectAsState()
+
+    LaunchedEffect(scrollState.value, scrollState.maxValue, scrollState.isScrollInProgress) {
+        scrollCoordinator.onScrollChanged(
+            scrollOffset = scrollState.value,
+            maxScrollOffset = scrollState.maxValue,
+            isUserDragging = scrollState.isScrollInProgress,
+        )
+    }
+
+    LaunchedEffect(yaanResponse, userUtterance, scrollState.maxValue) {
+        val targetOffset = scrollCoordinator.onContentAppended(scrollState.maxValue)
+        if (targetOffset != null && targetOffset != scrollState.value) {
+            scrollState.animateScrollTo(targetOffset)
+        }
+    }
 
     fun executeVoiceCommand(command: String) {
         val cleanCmd = command.trim()
@@ -210,7 +231,7 @@ fun LiveVoiceModal(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -567,6 +588,19 @@ fun LiveVoiceModal(
                             lineHeight = 21.sp
                         )
                     )
+
+                    if (scrollUiState.hasUnreadContent) {
+                        YaanChip(
+                            text = "Jump to latest",
+                            leadingIcon = Icons.Default.KeyboardArrowDown,
+                            onClick = {
+                                coroutineScope.launch {
+                                    val target = scrollCoordinator.resumeAutoScroll(scrollState.maxValue)
+                                    scrollState.animateScrollTo(target)
+                                }
+                            }
+                        )
+                    }
 
                     // Grounded Action Proposal Card with Two-Phase Confirmation & Rollback
                     proposedAction?.let { action ->
