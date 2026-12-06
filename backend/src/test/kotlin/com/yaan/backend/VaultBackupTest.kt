@@ -2,6 +2,12 @@ package com.yaan.backend
 
 import com.yaan.backend.vault.VaultBackupEnvelope
 import com.yaan.backend.vault.VaultBackupService
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.testing.testApplication
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -55,5 +61,21 @@ class VaultBackupTest {
 
         // Verify backups are destroyed
         assertNull(service.getLatestBackup(userId))
+    }
+
+    @Test
+    fun `vault routes reject unbound opaque bearer token without colon delimiter`() = testApplication {
+        application { module() }
+
+        val opaqueToken = "Bearer arbitrary_opaque_token"
+        val fetchRes = client.get("/api/v1/vault/backup/latest?userId=target_vault_user") {
+            header(HttpHeaders.Authorization, opaqueToken)
+        }
+        assertEquals(HttpStatusCode.Unauthorized, fetchRes.status)
+
+        val purgeRes = client.post("/api/v1/vault/purge?userId=target_vault_user") {
+            header(HttpHeaders.Authorization, opaqueToken)
+        }
+        assertEquals(HttpStatusCode.Unauthorized, purgeRes.status)
     }
 }

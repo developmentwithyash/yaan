@@ -51,6 +51,67 @@ class SecurityAuthTest {
     }
 
     @Test
+    fun `unbound opaque bearer token without colon delimiter is rejected with 401 across user-scoped routes`() = testApplication {
+        application { module() }
+
+        val opaqueToken = "Bearer arbitrary_opaque_token"
+
+        val vaultBackupRes = client.post("/api/v1/vault/backup") {
+            contentType(ContentType.Application.Json)
+            header("Authorization", opaqueToken)
+            setBody(
+                Json.encodeToString(
+                    VaultBackupEnvelope(
+                        backupId = "b_opaque",
+                        userId = "victim_user",
+                        ciphertextBlob = "cipher",
+                        sha256Checksum = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                        sizeBytes = 64L,
+                        createdAtMs = 1000L,
+                    )
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.Unauthorized, vaultBackupRes.status)
+
+        val vaultGetRes = client.get("/api/v1/vault/backup/latest?userId=victim_user") {
+            header("Authorization", opaqueToken)
+        }
+        assertEquals(HttpStatusCode.Unauthorized, vaultGetRes.status)
+
+        val vaultPurgeRes = client.post("/api/v1/vault/purge?userId=victim_user") {
+            header("Authorization", opaqueToken)
+        }
+        assertEquals(HttpStatusCode.Unauthorized, vaultPurgeRes.status)
+
+        val syncPullRes = client.get("/api/v1/sync/pull?userId=victim_user") {
+            header("Authorization", opaqueToken)
+        }
+        assertEquals(HttpStatusCode.Unauthorized, syncPullRes.status)
+
+        val syncPushRes = client.post("/api/v1/sync/push") {
+            contentType(ContentType.Application.Json)
+            header("Authorization", opaqueToken)
+            setBody(
+                Json.encodeToString(
+                    SyncPushRequest(
+                        userId = "victim_user",
+                        deviceId = "dev_attacker",
+                        envelopes = emptyList(),
+                    )
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.Unauthorized, syncPushRes.status)
+
+        // Malformed colon token with empty secret is also rejected
+        val emptySecretRes = client.get("/api/v1/sync/pull?userId=victim_user") {
+            header("Authorization", "Bearer victim_user:")
+        }
+        assertEquals(HttpStatusCode.Unauthorized, emptySecretRes.status)
+    }
+
+    @Test
     fun `unauthenticated sync pull and push are rejected with 401 Unauthorized`() = testApplication {
         application { module() }
 

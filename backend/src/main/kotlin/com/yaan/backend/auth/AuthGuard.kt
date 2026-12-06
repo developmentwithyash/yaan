@@ -52,9 +52,14 @@ object AuthGuard {
             return true
         }
 
-        // BOLA Prevention: If targetUserId is specified, prevent cross-user data access
+        // BOLA Prevention: If targetUserId is specified, require explicit user-bound token ownership
         if (targetUserId != null) {
-            if (token.contains(":") && !token.startsWith("$targetUserId:")) {
+            if (targetUserId.isBlank()) return false
+            val colonIdx = token.indexOf(':')
+            if (colonIdx <= 0) return false
+            val tokenUser = token.substring(0, colonIdx)
+            val tokenSecret = token.substring(colonIdx + 1)
+            if (tokenUser != targetUserId || tokenSecret.isBlank()) {
                 return false
             }
         }
