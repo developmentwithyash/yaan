@@ -158,7 +158,7 @@ data class ErrorResponse(
         )
         inferenceRoutes(inferenceService, inferenceRateLimiter)
         vaultRoutes(vaultService)
-        briefingRoutes(briefingService)
+        briefingRoutes(briefingService, jwtAuthenticator)
         plannerRoutes(plannerService)
     }
 }

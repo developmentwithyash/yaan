@@ -29,5 +29,6 @@ data class GenerateBriefingRequest(
     val userId: String,
     val targetDate: String,
     val calendarItemsCount: Int = 3,
-    val unaddressedAlertsCount: Int = 0
+    val unaddressedAlertsCount: Int = 0,
+    val displayName: String? = null
 )
