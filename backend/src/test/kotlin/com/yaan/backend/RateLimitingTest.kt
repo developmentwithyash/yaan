@@ -73,7 +73,7 @@ class RateLimitingTest {
         val makeRequest = suspend {
             client.post("/api/v1/sync/push") {
                 contentType(ContentType.Application.Json)
-                header(HttpHeaders.Authorization, "Bearer dev-bypass-token")
+                header(HttpHeaders.Authorization, "Bearer rate_limit_user:valid_secret")
                 setBody(requestJson)
             }
         }

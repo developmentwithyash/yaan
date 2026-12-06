@@ -4,6 +4,17 @@ import com.yaan.backend.sync.CrdtRelayService
 import com.yaan.backend.sync.EncryptedSyncEnvelope
 import com.yaan.backend.sync.EntityType
 import com.yaan.backend.sync.SyncPushRequest
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
+import io.ktor.server.testing.testApplication
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -118,5 +129,27 @@ class SyncRelayTest {
         assertFailsWith<IllegalArgumentException> {
             service.pull(userId = userId, sinceLamport = -1L, limit = 10)
         }
+    }
+
+    @Test
+    fun `sync routes reject unbound opaque bearer token without colon delimiter`() = testApplication {
+        application { module() }
+
+        val opaqueToken = "Bearer arbitrary_opaque_token"
+        val pullRes = client.get("/api/v1/sync/pull?userId=user_target") {
+            header(HttpHeaders.Authorization, opaqueToken)
+        }
+        assertEquals(HttpStatusCode.Unauthorized, pullRes.status)
+
+        val pushRes = client.post("/api/v1/sync/push") {
+            contentType(ContentType.Application.Json)
+            header(HttpHeaders.Authorization, opaqueToken)
+            setBody(
+                Json.encodeToString(
+                    SyncPushRequest(userId = "user_target", deviceId = "dev_1", envelopes = emptyList())
+                )
+            )
+        }
+        assertEquals(HttpStatusCode.Unauthorized, pushRes.status)
     }
 }
