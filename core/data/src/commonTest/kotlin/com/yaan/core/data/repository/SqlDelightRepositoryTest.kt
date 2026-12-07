@@ -6,6 +6,7 @@ import com.yaan.core.common.result.YaanResult
 import com.yaan.core.data.db.VaultDatabaseInitializer
 import com.yaan.core.data.db.YaanDatabase
 import com.yaan.core.domain.model.AlarmAckState
+import com.yaan.core.domain.model.AudioMemoMetadata
 import com.yaan.core.domain.model.Note
 import com.yaan.core.domain.model.Task
 import com.yaan.core.domain.model.TaskPriority
@@ -122,5 +123,68 @@ class SqlDelightRepositoryTest {
         assertTrue(briefing.summaryMarkdown.contains("primary commitments"))
         assertEquals(1, briefing.conflicts.size)
         assertTrue(briefing.conflicts.first().description.contains("Dentist Appointment"))
+    }
+
+    @Test
+    fun testNoteAudioDurationRoundTripAndMalformedFallback() = runTest {
+        val voiceNote = Note(
+            id = "note_audio_45s",
+            title = "Voice Standup Memo",
+            contentCiphertext = "Discussed release checklist.",
+            audioMemo = AudioMemoMetadata(
+                audioUri = "vault://audio/note_audio_45s",
+                durationMs = 45_000L
+            )
+        )
+        assertTrue(noteRepository.upsertNote(voiceNote) is YaanResult.Success)
+        val reloaded = (noteRepository.getNoteById("note_audio_45s") as YaanResult.Success).data
+        assertNotNull(reloaded?.audioMemo)
+        assertEquals(45_000L, reloaded?.audioMemo?.durationMs)
+
+        val zeroDurationNote = Note(
+            id = "note_audio_0s",
+            title = "Silent Clip",
+            contentCiphertext = "Empty recording.",
+            audioMemo = AudioMemoMetadata(
+                audioUri = "vault://audio/note_audio_0s",
+                durationMs = 0L
+            )
+        )
+        assertTrue(noteRepository.upsertNote(zeroDurationNote) is YaanResult.Success)
+        val reloadedZero = (noteRepository.getNoteById("note_audio_0s") as YaanResult.Success).data
+        assertEquals(0L, reloadedZero?.audioMemo?.durationMs)
+
+        // Seeded note_02 uses MM:SS ("02:45" -> 165_000L)
+        val seededVoiceNote = (noteRepository.getNoteById("note_02") as YaanResult.Success).data
+        assertEquals(165_000L, seededVoiceNote?.audioMemo?.durationMs)
+
+        // Malformed or negative audio_duration strings fall back safely without crashing
+        database.yaanDatabaseQueries.insertNote(
+            id = "note_audio_malformed",
+            title = "Corrupted Duration",
+            content = "Body",
+            tag = "Voice Memos",
+            is_pinned = false,
+            is_encrypted = true,
+            audio_duration = "not-a-duration",
+            created_at = 1_000L,
+            updated_at = 1_000L
+        )
+        val malformed = (noteRepository.getNoteById("note_audio_malformed") as YaanResult.Success).data
+        assertEquals(120_000L, malformed?.audioMemo?.durationMs)
+
+        database.yaanDatabaseQueries.insertNote(
+            id = "note_audio_negative",
+            title = "Negative Duration",
+            content = "Body",
+            tag = "Voice Memos",
+            is_pinned = false,
+            is_encrypted = true,
+            audio_duration = "-5s",
+            created_at = 1_000L,
+            updated_at = 1_000L
+        )
+        val negative = (noteRepository.getNoteById("note_audio_negative") as YaanResult.Success).data
+        assertEquals(120_000L, negative?.audioMemo?.durationMs)
     }
 }
