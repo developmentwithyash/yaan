@@ -167,7 +167,7 @@ class SqlDelightNoteRepository(
             tag = primaryTag,
             is_pinned = note.isPinned,
             is_encrypted = true,
-            audio_duration = note.audioMemo?.durationMs?.let { "${it / 1000}s" },
+            audio_duration = note.audioMemo?.durationMs?.let { "${it.coerceAtLeast(0L) / 1000}s" },
             created_at = note.createdAt.toEpochMilliseconds(),
             updated_at = updatedEpochMs
         )
@@ -224,10 +224,10 @@ class SqlDelightNoteRepository(
             title = title,
             contentCiphertext = decryptedContent,
             tags = listOf(VaultTag(name = tag, isEncrypted = is_encrypted)),
-            audioMemo = audio_duration?.let {
+            audioMemo = audio_duration?.let { rawDuration ->
                 AudioMemoMetadata(
                     audioUri = "vault://audio/$id",
-                    durationMs = 120_000L
+                    durationMs = parseAudioDurationMs(rawDuration)
                 )
             },
             isPinned = is_pinned,
@@ -238,5 +238,45 @@ class SqlDelightNoteRepository(
 
     companion object {
         const val VAULT_CIPHER_PREFIX = "vault_v1_aes_gcm:"
+        const val DEFAULT_AUDIO_DURATION_MS = 120_000L
+
+        internal fun parseAudioDurationMs(raw: String?): Long {
+            val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return DEFAULT_AUDIO_DURATION_MS
+            return when {
+                trimmed.endsWith("ms", ignoreCase = true) -> {
+                    trimmed.dropLast(2).trim().toLongOrNull()?.takeIf { it >= 0L }
+                        ?: DEFAULT_AUDIO_DURATION_MS
+                }
+                trimmed.endsWith("s", ignoreCase = true) -> {
+                    val numberPart = trimmed.dropLast(1).trim()
+                    numberPart.toLongOrNull()?.takeIf { it >= 0L }?.times(1000L)
+                        ?: numberPart.toDoubleOrNull()
+                            ?.takeIf { it.isFinite() && it >= 0.0 }
+                            ?.let { (it * 1000.0).toLong() }
+                        ?: DEFAULT_AUDIO_DURATION_MS
+                }
+                ':' in trimmed -> parseColonDurationMs(trimmed) ?: DEFAULT_AUDIO_DURATION_MS
+                else -> DEFAULT_AUDIO_DURATION_MS
+            }
+        }
+
+        private fun parseColonDurationMs(value: String): Long? {
+            val parts = value.split(':')
+            if (parts.size !in 2..3) return null
+            val numbers = parts.map { it.trim().toLongOrNull() ?: return null }
+            return when (numbers.size) {
+                2 -> {
+                    val (minutes, seconds) = numbers
+                    if (minutes < 0L || seconds !in 0L..59L) null
+                    else (minutes * 60L + seconds) * 1000L
+                }
+                3 -> {
+                    val (hours, minutes, seconds) = numbers
+                    if (hours < 0L || minutes !in 0L..59L || seconds !in 0L..59L) null
+                    else (hours * 3600L + minutes * 60L + seconds) * 1000L
+                }
+                else -> null
+            }
+        }
     }
 }
