@@ -1,13 +1,16 @@
 package com.yaan.backend
 
+import com.yaan.backend.config.AppConfig
 import com.yaan.backend.sync.CrdtRelayService
 import com.yaan.backend.sync.EncryptedSyncEnvelope
 import com.yaan.backend.sync.EntityType
+import com.yaan.backend.sync.SyncPullResponse
 import com.yaan.backend.sync.SyncPushRequest
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -151,5 +154,66 @@ class SyncRelayTest {
             )
         }
         assertEquals(HttpStatusCode.Unauthorized, pushRes.status)
+    }
+
+    @Test
+    fun `GET sync pull clamps negative zero and excessive limit values to 1 through 500`() = testApplication {
+        val relayService = CrdtRelayService()
+        val userId = "user-clamp"
+        val envelopes = (1L..505L).map { lamport ->
+            EncryptedSyncEnvelope(
+                id = "env-clamp-$lamport",
+                userId = userId,
+                deviceId = "dev-1",
+                entityType = EntityType.NOTE,
+                ciphertext = "cipher_$lamport",
+                nonce = "nonce_$lamport",
+                lamportClock = lamport,
+                timestampMs = lamport * 1000L
+            )
+        }
+        relayService.push(SyncPushRequest(userId, "dev-1", envelopes))
+
+        application {
+            module(
+                config = AppConfig(environment = "test"),
+                relayService = relayService
+            )
+        }
+
+        val json = Json { ignoreUnknownKeys = true }
+
+        val zeroLimitResp = client.get("/api/v1/sync/pull?userId=$userId&since=0&limit=0") {
+            header(HttpHeaders.Authorization, "Bearer $userId:valid_secret")
+        }
+        assertEquals(HttpStatusCode.OK, zeroLimitResp.status)
+        val zeroLimitBody = json.decodeFromString(
+            SyncPullResponse.serializer(),
+            zeroLimitResp.bodyAsText()
+        )
+        assertEquals(1, zeroLimitBody.envelopes.size)
+        assertTrue(zeroLimitBody.hasMore)
+
+        val negativeLimitResp = client.get("/api/v1/sync/pull?userId=$userId&since=0&limit=-25") {
+            header(HttpHeaders.Authorization, "Bearer $userId:valid_secret")
+        }
+        assertEquals(HttpStatusCode.OK, negativeLimitResp.status)
+        val negativeLimitBody = json.decodeFromString(
+            SyncPullResponse.serializer(),
+            negativeLimitResp.bodyAsText()
+        )
+        assertEquals(1, negativeLimitBody.envelopes.size)
+        assertTrue(negativeLimitBody.hasMore)
+
+        val excessiveLimitResp = client.get("/api/v1/sync/pull?userId=$userId&since=0&limit=9999") {
+            header(HttpHeaders.Authorization, "Bearer $userId:valid_secret")
+        }
+        assertEquals(HttpStatusCode.OK, excessiveLimitResp.status)
+        val excessiveLimitBody = json.decodeFromString(
+            SyncPullResponse.serializer(),
+            excessiveLimitResp.bodyAsText()
+        )
+        assertEquals(500, excessiveLimitBody.envelopes.size)
+        assertTrue(excessiveLimitBody.hasMore)
     }
 }
