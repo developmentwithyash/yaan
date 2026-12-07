@@ -19,30 +19,36 @@ object VaultDatabaseInitializer {
         queries.insertTask(
             id = "task_01",
             title = "Send revised terms to Raj (Stripe partner)",
+            notes = "",
             due_time = "Due 12:00 PM",
             is_completed = true,
             tag = "HIGH",
             is_high_priority = true,
+            auto_reschedule_policy = "NEXT_MORNING",
             created_at = now - 3600_000,
             updated_at = now
         )
         queries.insertTask(
             id = "task_02",
             title = "Review Q3 Cloud Infra spend anomaly note",
+            notes = "",
             due_time = "Due 3:30 PM",
             is_completed = false,
             tag = "MEDIUM",
             is_high_priority = false,
+            auto_reschedule_policy = "NEXT_MORNING",
             created_at = now - 7200_000,
             updated_at = now
         )
         queries.insertTask(
             id = "task_03",
             title = "Draft YAAN MVP release notes v0.9",
+            notes = "",
             due_time = "Flexible",
             is_completed = false,
             tag = "LOW",
             is_high_priority = false,
+            auto_reschedule_policy = "NEXT_MORNING",
             created_at = now - 10800_000,
             updated_at = now
         )

@@ -4,10 +4,12 @@ import kotlin.Boolean;
 CREATE TABLE taskEntity (
     id TEXT NOT NULL PRIMARY KEY,
     title TEXT NOT NULL,
+    notes TEXT NOT NULL DEFAULT '',
     due_time TEXT,
     is_completed INTEGER AS Boolean NOT NULL DEFAULT 0,
     tag TEXT NOT NULL,
     is_high_priority INTEGER AS Boolean NOT NULL DEFAULT 0,
+    auto_reschedule_policy TEXT NOT NULL DEFAULT 'NEXT_MORNING',
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
 );
@@ -19,8 +21,8 @@ selectTaskById:
 SELECT * FROM taskEntity WHERE id = ?;
 
 insertTask:
-INSERT OR REPLACE INTO taskEntity(id, title, due_time, is_completed, tag, is_high_priority, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO taskEntity(id, title, notes, due_time, is_completed, tag, is_high_priority, auto_reschedule_policy, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 toggleTaskCompleted:
 UPDATE taskEntity
