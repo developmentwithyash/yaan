@@ -6,6 +6,7 @@ import com.yaan.backend.sync.CrdtRelayService
 import com.yaan.backend.sync.EncryptedSyncEnvelope
 import com.yaan.backend.sync.EntityType
 import com.yaan.backend.sync.SyncPushRequest
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -85,6 +86,36 @@ class RateLimitingTest {
         assertEquals(HttpStatusCode.OK, resp2.status)
 
         val resp3 = makeRequest()
+        assertEquals(HttpStatusCode.TooManyRequests, resp3.status)
+        assertEquals("1", resp3.headers["Retry-After"])
+    }
+
+    @Test
+    fun `test pull endpoint enforces per-user rate limiter across distinct client tokens`() = testApplication {
+        val limiter = TokenBucketRateLimiter(capacity = 2, refillTokensPerSecond = 0.001)
+        val relayService = CrdtRelayService()
+
+        application {
+            module(
+                config = AppConfig(environment = "test"),
+                relayService = relayService,
+                syncRateLimiter = limiter
+            )
+        }
+
+        val resp1 = client.get("/api/v1/sync/pull?userId=pull_rate_user") {
+            header(HttpHeaders.Authorization, "Bearer pull_rate_user:secret_device_1")
+        }
+        assertEquals(HttpStatusCode.OK, resp1.status)
+
+        val resp2 = client.get("/api/v1/sync/pull?userId=pull_rate_user") {
+            header(HttpHeaders.Authorization, "Bearer pull_rate_user:secret_device_2")
+        }
+        assertEquals(HttpStatusCode.OK, resp2.status)
+
+        val resp3 = client.get("/api/v1/sync/pull?userId=pull_rate_user") {
+            header(HttpHeaders.Authorization, "Bearer pull_rate_user:secret_device_3")
+        }
         assertEquals(HttpStatusCode.TooManyRequests, resp3.status)
         assertEquals("1", resp3.headers["Retry-After"])
     }

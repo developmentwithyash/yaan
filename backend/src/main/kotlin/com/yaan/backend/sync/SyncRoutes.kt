@@ -106,8 +106,14 @@ fun Route.syncRoutes(
                 return@get
             }
 
-            val sinceLamport = call.request.queryParameters["since"]?.toLongOrNull() ?: 0L
-            val limit = call.request.queryParameters["limit"]?.toIntOrNull() ?: 100
+            if (!rateLimiter.tryAcquire(userId)) {
+                call.response.header("Retry-After", "1")
+                call.respond(HttpStatusCode.TooManyRequests, mapOf("error" to "Rate limit exceeded for sync pull."))
+                return@get
+            }
+
+            val sinceLamport = call.request.queryParameters["since"]?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
+            val limit = (call.request.queryParameters["limit"]?.toIntOrNull() ?: 100).coerceIn(1, 500)
 
             val response = relayService.pull(userId = userId, sinceLamport = sinceLamport, limit = limit)
             call.respond(HttpStatusCode.OK, response)
