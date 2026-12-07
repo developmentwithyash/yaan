@@ -54,10 +54,12 @@ class SqlDelightTaskRepository(
             queries.insertTask(
                 id = task.id,
                 title = task.title,
+                notes = task.notes,
                 due_time = task.dueAt?.toString(),
                 is_completed = task.status == TaskStatus.COMPLETED,
                 tag = task.priority.name,
                 is_high_priority = task.priority == TaskPriority.HIGH || task.priority == TaskPriority.URGENT,
+                auto_reschedule_policy = task.autoReschedulePolicy.name,
                 created_at = task.createdAt.toEpochMilliseconds(),
                 updated_at = now
             )
@@ -93,7 +95,7 @@ class SqlDelightTaskRepository(
         return Task(
             id = id,
             title = title,
-            notes = "",
+            notes = notes,
             priority = when (tag.uppercase()) {
                 "URGENT" -> TaskPriority.URGENT
                 "HIGH" -> TaskPriority.HIGH
@@ -105,8 +107,17 @@ class SqlDelightTaskRepository(
                 try { Instant.parse(it) } catch (_: Exception) { null }
             },
             completedAt = if (is_completed) Instant.fromEpochMilliseconds(updated_at) else null,
-            autoReschedulePolicy = AutoReschedulePolicy.NEXT_MORNING,
+            autoReschedulePolicy = parseAutoReschedulePolicy(auto_reschedule_policy),
             createdAt = Instant.fromEpochMilliseconds(created_at)
         )
+    }
+
+    companion object {
+        internal fun parseAutoReschedulePolicy(raw: String?): AutoReschedulePolicy {
+            val normalized = raw?.trim().orEmpty()
+            return AutoReschedulePolicy.entries.firstOrNull {
+                it.name.equals(normalized, ignoreCase = true)
+            } ?: AutoReschedulePolicy.NEXT_MORNING
+        }
     }
 }

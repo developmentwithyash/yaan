@@ -7,6 +7,7 @@ import com.yaan.core.data.db.VaultDatabaseInitializer
 import com.yaan.core.data.db.YaanDatabase
 import com.yaan.core.domain.model.AlarmAckState
 import com.yaan.core.domain.model.AudioMemoMetadata
+import com.yaan.core.domain.model.AutoReschedulePolicy
 import com.yaan.core.domain.model.Note
 import com.yaan.core.domain.model.Task
 import com.yaan.core.domain.model.TaskPriority
@@ -186,5 +187,57 @@ class SqlDelightRepositoryTest {
         )
         val negative = (noteRepository.getNoteById("note_audio_negative") as YaanResult.Success).data
         assertEquals(120_000L, negative?.audioMemo?.durationMs)
+    }
+
+    @Test
+    fun testTaskNotesAndAutoReschedulePolicyRoundTrip() = runTest {
+        val policies = listOf(
+            AutoReschedulePolicy.NEVER,
+            AutoReschedulePolicy.NEXT_MORNING,
+            AutoReschedulePolicy.NEXT_WEEK,
+            AutoReschedulePolicy.AUTO_GARDENING
+        )
+
+        policies.forEachIndexed { idx, policy ->
+            val taskId = "task_policy_$idx"
+            val expectedNotes = "Context note #$idx for ${policy.name}: sync agenda & budget"
+            val task = Task(
+                id = taskId,
+                title = "Task with $policy",
+                notes = expectedNotes,
+                priority = TaskPriority.HIGH,
+                autoReschedulePolicy = policy
+            )
+
+            assertTrue(taskRepository.upsertTask(task) is YaanResult.Success)
+
+            val byId = (taskRepository.getTaskById(taskId) as YaanResult.Success).data
+            assertNotNull(byId)
+            assertEquals(expectedNotes, byId.notes)
+            assertEquals(policy, byId.autoReschedulePolicy)
+
+            val fromList = (taskRepository.getTasks() as YaanResult.Success).data.find { it.id == taskId }
+            assertNotNull(fromList)
+            assertEquals(expectedNotes, fromList.notes)
+            assertEquals(policy, fromList.autoReschedulePolicy)
+        }
+
+        // Unknown legacy policy value falls back safely to NEXT_MORNING
+        database.yaanDatabaseQueries.insertTask(
+            id = "task_unknown_policy",
+            title = "Legacy task",
+            notes = "Preserved notes",
+            due_time = null,
+            is_completed = false,
+            tag = "MEDIUM",
+            is_high_priority = false,
+            auto_reschedule_policy = "UNRECOGNIZED_POLICY",
+            created_at = 2_000L,
+            updated_at = 2_000L
+        )
+        val legacyTask = (taskRepository.getTaskById("task_unknown_policy") as YaanResult.Success).data
+        assertNotNull(legacyTask)
+        assertEquals("Preserved notes", legacyTask.notes)
+        assertEquals(AutoReschedulePolicy.NEXT_MORNING, legacyTask.autoReschedulePolicy)
     }
 }
