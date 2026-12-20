@@ -1,5 +1,6 @@
 package com.yaan.backend.inference
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import java.util.concurrent.ConcurrentHashMap
@@ -151,6 +152,8 @@ class DefaultLlmGateway(
                 isFallback = isFallback,
                 timestampMs = startTime
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             circuitBreaker.recordFailure()
             // Graceful degradation fallback message
