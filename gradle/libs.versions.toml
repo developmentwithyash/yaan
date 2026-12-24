@@ -17,7 +17,7 @@ android-compileSdk      = "35"
 androidx-core-ktx       = "1.15.0"
 androidx-lifecycle      = "2.8.7"
 androidx-activity-compose = "1.9.3"
-androidx-work           = "2.10.0"
+androidx-work           = "2.12.0"
 androidx-biometric      = "1.2.0-alpha05"
 
 # ── DI ────────────────────────────────────────────────────────────────────
